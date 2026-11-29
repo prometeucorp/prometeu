@@ -584,8 +584,18 @@ fn final_history_recovery(cleanup: Option<&str>) {
         "send_message",
         json!({"id":conversation,"text":"exit-with-tail"}),
     );
+    if cleanup == Some("archive") {
+        // Cover a test process that observes recovery only after both retries failed.
+        wait("retries before archive observation", || {
+            std::fs::read_to_string(&failures).unwrap() == "0"
+        });
+    }
     wait("first failed final read", || {
-        std::fs::read_to_string(&failures).unwrap() == "1"
+        // The counter can reach zero before this process observes the first failure.
+        matches!(
+            std::fs::read_to_string(&failures).unwrap().as_str(),
+            "0" | "1"
+        )
     });
     let mut desktop = machine.desktop();
     let mut forgetter = machine.desktop();
