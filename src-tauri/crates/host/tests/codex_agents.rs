@@ -819,6 +819,9 @@ fn fake_engine(dir: &Path, path: &Path, conversation: &str) {
                         "initialize" | "thread/name/set" => json!({}),
                         "thread/settings/update" => {
                             settings = request["params"].clone();
+                            // Codex resolves null instructions to the native mode instructions.
+                            settings["collaborationMode"]["settings"]["developer_instructions"] =
+                                json!("Native default mode instructions");
                             json!({})
                         }
                         "thread/start" | "thread/resume" => {
