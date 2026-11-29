@@ -779,6 +779,17 @@ thread ID, working directory, model, approval policy and sandbox. It records
 the native thread ID before the TUI can send the first prompt. A resume must
 use that ID. A failure does not select a different thread.
 
+The settings check also compares the reasoning effort and the collaboration
+mode, model and effort. Codex replaces `developer_instructions: null` with its
+native mode instructions. The host accepts these instructions, as the desktop
+does. A settings mismatch stops input and returns
+`codex_settings_mismatch: <JSON pointer>` to identify the first field that
+differs. The error contains no instruction text. The
+[Codex integration test](../../src-tauri/crates/host/tests/codex_agents.rs)
+examines creation and resume with native instructions. The
+[host unit test](../../src-tauri/crates/host/src/codex_agent.rs)
+examines rejection of changed or missing settings.
+
 The host observer uses the checked Unix socket connection of the relay. It
 reads native RPC messages without a desktop attachment. It reads history in
 pages of 16 turns, with limits of 10,000 turns and 64 MiB. The observer keeps at

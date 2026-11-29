@@ -148,6 +148,30 @@ fn identity(reply: &Value, cwd: &str, expected: Option<&str>) -> Result<String, 
     Ok(thread.into())
 }
 
+fn verify_settings(reply: &Value, expected: &Value) -> Result<(), String> {
+    // Null developer instructions select Codex's native mode instructions, not literal null.
+    // Verify the same semantic settings as the desktop before releasing input.
+    for (actual_path, expected_path) in [
+        ("/approvalPolicy", "/approvalPolicy"),
+        ("/sandbox", "/sandboxPolicy"),
+        ("/reasoningEffort", "/effort"),
+        ("/collaborationMode/mode", "/collaborationMode/mode"),
+        (
+            "/collaborationMode/settings/model",
+            "/collaborationMode/settings/model",
+        ),
+        (
+            "/collaborationMode/settings/reasoning_effort",
+            "/collaborationMode/settings/reasoning_effort",
+        ),
+    ] {
+        if reply.pointer(actual_path) != expected.pointer(expected_path) {
+            return Err(format!("codex_settings_mismatch: {actual_path}"));
+        }
+    }
+    Ok(())
+}
+
 fn bootstrap(
     client: &mut Rpc,
     workspace: &Workspace,
@@ -202,13 +226,7 @@ fn bootstrap(
         deadline,
     )?;
     identity(&verified, &workspace.worktree, Some(&thread))?;
-    if verified["approvalPolicy"] != expected["approvalPolicy"]
-        || verified["sandbox"] != expected["sandboxPolicy"]
-        || verified["reasoningEffort"] != effort
-        || verified["collaborationMode"] != expected["collaborationMode"]
-    {
-        return Err("codex_settings_mismatch".into());
-    }
+    verify_settings(&verified, &expected)?;
     let mut bound = conversation.clone();
     bound.thread_id = Some(thread);
     bound.model = model.into();
@@ -913,6 +931,45 @@ impl Observer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bootstrap_settings_accept_native_instructions_but_report_semantic_mismatches() {
+        let expected = json!({"approvalPolicy":"never",
+            "sandboxPolicy":{"type":"dangerFullAccess"},"effort":null,
+            "collaborationMode":{"mode":"default","settings":{
+                "model":"fixture-model","reasoning_effort":null,"developer_instructions":null}}});
+        let mut reply = json!({"approvalPolicy":"never",
+            "sandbox":{"type":"dangerFullAccess"},"reasoningEffort":null,
+            "collaborationMode":expected["collaborationMode"]});
+        assert_eq!(verify_settings(&reply, &expected), Ok(()));
+        reply["collaborationMode"]["settings"]["developer_instructions"] =
+            json!("Native default mode instructions");
+        assert_eq!(verify_settings(&reply, &expected), Ok(()));
+        for (path, value) in [
+            ("/approvalPolicy", json!("on-request")),
+            ("/sandbox", json!({"type":"readOnly"})),
+            ("/reasoningEffort", json!("high")),
+            ("/collaborationMode/mode", json!("plan")),
+            ("/collaborationMode/settings/model", json!("other-model")),
+            (
+                "/collaborationMode/settings/reasoning_effort",
+                json!("high"),
+            ),
+        ] {
+            let mut changed = reply.clone();
+            *changed.pointer_mut(path).unwrap() = value;
+            let error = Err(format!("codex_settings_mismatch: {path}"));
+            assert_eq!(verify_settings(&changed, &expected), error);
+            let (parent, key) = path.rsplit_once('/').unwrap();
+            changed
+                .pointer_mut(parent)
+                .unwrap()
+                .as_object_mut()
+                .unwrap()
+                .remove(key);
+            assert_eq!(verify_settings(&changed, &expected), error);
+        }
+    }
 
     struct Fixture {
         host: Arc<Host>,
