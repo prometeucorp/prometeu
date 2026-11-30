@@ -52,7 +52,12 @@ from payloads. The error codes are `invalid_request`, `limit`, `not_found`,
 | `dispose` | none | `{seq}`. Disposes only the generation that agrees. |
 
 All operations use one queue in sequence. This includes the operations that make
-and dispose a session, the resize operations and the snapshot barriers. A
+and dispose a session, the resize operations and the snapshot barriers. The
+helper parses each `write` in the same call. xterm usually moves a write to a
+timer, and Node gives a timer a minimum of 1 ms. On macOS, a PTY gives a maximum
+of 1,024 bytes for each read, and each read waits for one `write`. Thus, the
+timer limited the terminal output to approximately 0.7 MB for each second. A
+test in `test/state.test.ts` examines the parse in the same call. A
 previous generation cannot write, resize, snapshot or dispose its replacement.
 The helper refuses missing bytes in the sequence or a duplicate write that is
 not empty. The host must not try an uncertain write again. It must make a new
@@ -253,8 +258,10 @@ of complete PTY chunks for IPC. The empty chunk at the end of the process also
 uses a chunk number.
 
 The readiness checks and the controls read view snapshots. The serialization of
-the full history uses tens of milliseconds. During this time, it holds the mutex
-that the PTY reader must have. Thus, only the restoration of a view and the
+the full history is much slower than a view. During this time, it holds the mutex
+that the PTY reader must have. The serializer loads each cell into a small
+number of scratch cells. Only these cells get the function that adds OSC8. A
+proxy on each cell made the full snapshot approximately 15 times slower. Thus, only the restoration of a view and the
 freeze request the full snapshot. A full snapshot in the cache can also answer a
 request for a view. A view snapshot cannot answer a request for a full snapshot.
 
@@ -329,6 +336,18 @@ the helper and its dependencies. It puts the SEA blob into the same runtime.
 It records the hashes of the archive and the executable. V8 keeps its JIT,
 because each PTY chunk waits for the helper. With `--jitless`, writes and
 snapshots were approximately 3.5x slower.
+
+On the native macOS arm64 build, a local measurement with the packaged helper
+gave these results for 200 columns, 60 rows and a full scrollback:
+
+- A `write` of 1 KiB uses approximately 40 µs. With the timer, it used
+  approximately 1.4 ms.
+- A full snapshot uses approximately 20 ms. With the cell proxies, it used
+  approximately 215 ms.
+- A view snapshot uses approximately 3 ms.
+
+These numbers include the stdio round trip. They are not a limit of the
+contract.
 
 On macOS, the build signs the executable with `src-tauri/Entitlements.plist`.
 Tauri applies the same file when it signs the bundled sidecar again. This file

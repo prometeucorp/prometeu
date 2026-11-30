@@ -22,6 +22,7 @@ type Core = {
   coreService: { isCursorHidden: boolean };
   coreMouseService: { activeEncoding: "DEFAULT" | "SGR" | "SGR_PIXELS" };
   _bufferService: { buffers: { normal: CoreBuffer; alt: CoreBuffer } };
+  _writeBuffer: { handleUserInput(): void };
 };
 function core(terminal: HeadlessTerminal): Core {
   return (terminal as unknown as { _core: Core })._core;
@@ -80,41 +81,21 @@ function attributes(attr: IBufferCell): string {
 
 /** The upstream serializer reads getChars() for text and truthiness, never to compute cell width.
  * Add OSC8 around each nonempty linked cell while leaving its measured width and attributes intact.
- * Stable proxy identities preserve the serializer's two-cell scratch-buffer alternation.
+ * The serializer loads every cell into scratch cells from getNullCell(), so only those cells get
+ * the link-aware getChars(). A proxy on each cell access made a full snapshot 15 times slower.
  */
 function linkedTerminal(terminal: HeadlessTerminal): BrowserTerminal {
-  const cells = new WeakMap<IBufferCell, IBufferCell>();
-  const originals = new WeakMap<IBufferCell, IBufferCell>();
-  const wrapCell = (cell: IBufferCell): IBufferCell => {
-    let wrapped = cells.get(cell);
-    if (!wrapped) {
-      wrapped = new Proxy(cell, { get(target, key) {
-        if (key === "getChars") return () => {
-          const chars = target.getChars();
-          const link = chars && linkOf(terminal, target);
-          return link ? `${oscLink(link.uri, link.id)}${chars}${oscLink("")}` : chars;
-        };
-        const value = Reflect.get(target, key, target);
-        return typeof value === "function" ? value.bind(target) : value;
-      } });
-      cells.set(cell, wrapped);
-      originals.set(wrapped, cell);
-    }
-    return wrapped;
+  const linkCell = (cell: IBufferCell): IBufferCell => {
+    const read = cell.getChars;
+    cell.getChars = function(this: IBufferCell) {
+      const chars = read.call(this);
+      const link = chars && linkOf(terminal, this);
+      return link ? `${oscLink(link.uri, link.id)}${chars}${oscLink("")}` : chars;
+    };
+    return cell;
   };
   const wrapBuffer = (buffer: IBuffer): IBuffer => new Proxy(buffer, { get(target, key) {
-    if (key === "getNullCell") return () => wrapCell(target.getNullCell());
-    if (key === "getLine") return (row: number) => {
-      const line = target.getLine(row);
-      return line && new Proxy(line, { get(targetLine, property) {
-        if (property === "getCell") return (col: number, scratch?: IBufferCell) => {
-          const cell = targetLine.getCell(col, scratch && (originals.get(scratch) ?? scratch));
-          return cell && wrapCell(cell);
-        };
-        const value = Reflect.get(targetLine, property, targetLine);
-        return typeof value === "function" ? value.bind(targetLine) : value;
-      } });
-    };
+    if (key === "getNullCell") return () => linkCell(target.getNullCell());
     return Reflect.get(target, key, target);
   } });
   const buffers = { normal: wrapBuffer(terminal.buffer.normal), alternate: wrapBuffer(terminal.buffer.alternate) };
@@ -273,6 +254,10 @@ export function serializeTerminal(terminal: HeadlessTerminal, view = false) {
   };
 }
 
+/** xterm defers a write to a 0 ms timer, which Node rounds up to 1 ms, unless input came first.
+ * Every PTY chunk waits for this parse, so mark input and let xterm parse inside the call.
+ */
 export function writeTerminal(terminal: HeadlessTerminal, text: string): Promise<void> {
+  core(terminal)._writeBuffer.handleUserInput();
   return new Promise(resolve => terminal.write(text, resolve));
 }

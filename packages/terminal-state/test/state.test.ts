@@ -269,3 +269,17 @@ test("a view snapshot matches the full snapshot without buffer ANSI or links", a
     });
   } finally { source.dispose(); }
 });
+
+test("a write is parsed inside the call, without a timer for each PTY chunk", async () => {
+  const terminal = new Terminal({ cols: 12, rows: 4, allowProposedApi: true });
+  for (const [index, text] of ["first", "\r\nsecond\x1b[6n"].entries()) {
+    const replies: string[] = [];
+    const subscription = terminal.onData(data => replies.push(data));
+    const written = writeTerminal(terminal, text);
+    // The host waits for this parse on every chunk, and macOS gives at most 1 KiB for each read.
+    assert.equal(terminal.buffer.active.getLine(index)!.translateToString(true), text.replace(/[^a-z]/g, "").slice(0, 6));
+    assert.deepEqual(replies, index ? ["\x1b[2;7R"] : []);
+    await written;
+    subscription.dispose();
+  }
+});
