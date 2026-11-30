@@ -91,9 +91,6 @@ you know the path, open it directly.
   and its features. They do not import Tauri or IPC (ADR 0026).
 - `src/mobile/`: the browser shell on the same core. The Cloud contains a copy of
   it as a bundle (ADR 0028).
-- `src-tauri/src/evaluation.rs` and `src-tauri/src/typesafe.rs`: an optional port
-  that examines the context, and its TypeSafe adapter (ADR 0058). At this time, no
-  code uses them. `src/typesafe-settings.ts` saves and tests the key.
 - `src-tauri/src/analytics.rs` and `src/analytics.ts`: PostHog events for the
   use of features, without content, and explicit identities of controls
   (ADR 0093).

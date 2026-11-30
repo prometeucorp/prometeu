@@ -9,14 +9,14 @@ const state: CatalogState = {
   plugins: [
     // An unlinked equivalent of the local caveman, reported by the backend as installed.
     { id: "caveman", source: "https://github.com/juliusbrussee/caveman", note: "", local_id: "caveman", installed: true, source_changed: false },
-    { id: "typesafe", source: "https://github.com/typesafe-ai/skills", note: "", local_id: "typesafe", installed: false, source_changed: false },
+    { id: "toolkit", source: "https://github.com/example-org/skills", note: "", local_id: "toolkit", installed: false, source_changed: false },
   ],
   mcp: ["capisce"],
   skills: [],
   shared: { "mcp:capisce": "capisce" },
   organization_items: [
     { organization: "capim", organization_name: "Capim", revision: 1, kind: "plugins", id: "Caveman", description: "", installed: true, local_id: "caveman" },
-    { organization: "capim", organization_name: "Capim", revision: 1, kind: "plugins", id: "Typesafe", description: "", installed: false, local_id: null },
+    { organization: "capim", organization_name: "Capim", revision: 1, kind: "plugins", id: "Toolkit", description: "", installed: false, local_id: null },
     { organization: "capim", organization_name: "Capim", revision: 1, kind: "mcp", id: "postgres", description: "", installed: false, local_id: null },
   ],
 };
@@ -50,7 +50,7 @@ describe("catalog origins", () => {
 
   it("offers one row per missing name, installable from each catalog", () => {
     const groups = catalog.pendingGroups("plugins", ["caveman"]);
-    expect(groups.map(items => items.map(item => `${item.id}@${item.origin}`))).toEqual([["typesafe@Personal", "Typesafe@Capim"]]);
+    expect(groups.map(items => items.map(item => `${item.id}@${item.origin}`))).toEqual([["toolkit@Personal", "Toolkit@Capim"]]);
     expect(catalog.pendingGroups("mcp", ["postgres"])).toEqual([]);
   });
 });
@@ -90,7 +90,7 @@ it.each(["cancel", "success", "retry"])("holds the plugin row lock through dialo
     const submitted = dialog.submit();
     await catalog.load();
     expect(row().busy).toBe(true);
-    expect(mocks.invoke).toHaveBeenCalledWith("catalog_install_plugin", { id: "typesafe" });
+    expect(mocks.invoke).toHaveBeenCalledWith("catalog_install_plugin", { id: "toolkit" });
     finish(); await submitted;
     expect(row().busy).toBe(true);
   }

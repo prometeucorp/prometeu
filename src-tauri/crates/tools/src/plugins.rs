@@ -942,8 +942,8 @@ mod tests {
             "caldoai-skills"
         );
         assert_eq!(
-            repo_name("https://github.com/typesafe-ai/skills"),
-            "typesafe-ai-skills"
+            repo_name("https://github.com/example-org/skills"),
+            "example-org-skills"
         );
         assert_eq!(repo_name("https://gitlab.com/time/x.git"), "x");
     }

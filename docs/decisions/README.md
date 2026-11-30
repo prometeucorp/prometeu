@@ -130,7 +130,6 @@ code samples do not count.
 - [ADR 0055](0055-linux-desktop.md) — The Linux desktop through system programs.
 - [ADR 0056](0056-background-tasks-hold-completion.md) — A turn completes only when its background tasks drain.
 - [ADR 0057](0057-skill-kickoff-and-artifact-path.md) — Start a conversation from a skill, with an artifact path that the project declares.
-- [ADR 0058](0058-optional-context-evaluation.md) — Optional context evaluation behind a port that the application owns.
 - [ADR 0059](0059-local-telemetry-foundation.md) — Local telemetry with common columns and typed JSON payloads in SQLite.
 - [ADR 0060](0060-isolated-desktop-presentation.md) — An isolated Desktop presentation with a view that production and the gallery share.
 - [ADR 0061](0061-background-energy-policy.md) — An explicit inhibition, only for the system, while a macOS agent operates.

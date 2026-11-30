@@ -3432,30 +3432,6 @@
       ]
     },
     {
-      "target": "typesafe.key",
-      "sources": [
-        "src/typesafe-settings.ts"
-      ]
-    },
-    {
-      "target": "typesafe.remove",
-      "sources": [
-        "src/typesafe-settings.ts"
-      ]
-    },
-    {
-      "target": "typesafe.save",
-      "sources": [
-        "src/typesafe-settings.ts"
-      ]
-    },
-    {
-      "target": "typesafe.test",
-      "sources": [
-        "src/typesafe-settings.ts"
-      ]
-    },
-    {
       "target": "update.check",
       "sources": [
         "src/update.ts"
@@ -4154,8 +4130,8 @@
     {
       "name": "integration_action_used",
       "properties": {
-        "integration": "\"linear\" | \"github\" | \"typesafe\" | \"cloud\"",
-        "action": "\"connect\" | \"disconnect\" | \"configure\" | \"test\""
+        "integration": "\"linear\" | \"github\" | \"cloud\"",
+        "action": "\"connect\" | \"disconnect\""
       }
     },
     {

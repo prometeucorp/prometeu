@@ -231,11 +231,11 @@ applies the same rule. Test:
 The [notification contract](notifications.md) gives the local notification
 commands and the `notification-open` event.
 
-The `typesafe_status`, `typesafe_save_key`, `typesafe_remove_key`,
-`typesafe_set_enabled` and `context_evaluate` commands are additive. The
-[context evaluation contract](context-evaluation.md) gives them. No command
-returns the API key. Failures use `err.evaluation.*` codes. The browser mock
-answers without a key or a network.
+The desktop frontend and backend are in the same bundle. Retired commands have
+no compatibility shim. The registration, the typed map and the browser mock
+must remove them together. The parity tests above examine this agreement.
+No stored schema changes when an unused command is removed. See
+[ADR 0043](../decisions/0043-retire-unused-ipc.md).
 
 ## Command rules
 

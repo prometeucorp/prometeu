@@ -72,9 +72,6 @@
 }
 
 /* Keep the optional integration compact without changing shared controls. */
-.settings-panel > .typesafe-heading + .ui-field { margin-top: 0; max-width: 600px; }
-.typesafe-key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.typesafe-key > .ui-password { flex: 1 1 220px; min-width: 0; }
 
 .telemetry-settings { padding: 0; container-type: inline-size; }
 .telemetry-controls { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; }

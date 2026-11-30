@@ -219,7 +219,6 @@ or the contract. Add the term to this list in the same change.
 | `discovery`, `provenance` | How Prometeu finds a tool, and where a tool in the picker comes from. |
 | `one-time code` | The short value that the device sign-in of an agent CLI shows. The person types it on the web page of the provider. |
 | `connector` | An MCP server of a claude.ai account. |
-| `evaluation` | A request to the TypeSafe service that classifies a context. |
 | `onboarding`, `provisioning` | The setup flow of the remote MCP, and the procedure that configures event publication for a remote host. |
 | `conflict` | A disagreement between revisions that git, the review store or the Cloud catalog reports. |
 | `mention`, `feed` | A reference to a person with `@login`, and the list of Cloud notifications. |

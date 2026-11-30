@@ -223,7 +223,6 @@ pub enum ResourceScope {
 pub enum IntegrationKind {
     Linear,
     Github,
-    Typesafe,
     Cloud,
 }
 
@@ -232,8 +231,6 @@ pub enum IntegrationKind {
 pub enum IntegrationAction {
     Connect,
     Disconnect,
-    Configure,
-    Test,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]

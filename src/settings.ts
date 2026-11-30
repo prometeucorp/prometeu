@@ -24,7 +24,6 @@ import * as news from "./news";
 import * as notifications from "./notification-settings";
 import * as team from "./team";
 import { disposeTelemetry, telemetryRows } from "./telemetry-settings";
-import { loadTypesafe, typesafeRows } from "./typesafe-settings";
 import type { Board, ConversationMode, GitHubStatus, LinearStatus } from "./types";
 import { settingsRow } from "./update";
 import { $, h, template } from "./util";
@@ -75,7 +74,6 @@ export async function init(context: Ctx) {
     status = payload;
     refreshPages("trabalho");
   });
-  void loadTypesafe().then(() => refreshPages("trabalho"));
   void loadAnalytics().then(() => refreshPages("geral"));
   listen<GitHubStatus>("github", ({ payload }) => {
     githubStatus = payload;
@@ -141,7 +139,7 @@ const PAGES: Page[] = [
   { id: "trabalho", title: "settings.work", description: "settings.work.intro", glyph: "users", sections: [
     { id: "team", title: "settings.team", rows: teamRows },
     { id: "machines", title: "machines.title", rows: () => remoteMachines.settingsRows(ctx.say, draw), keywords: ["machines.intro", "machines.ssh", "machines.add"] },
-    { id: "integrations", title: "settings.integrations", rows: () => [linearRow(), githubRow(), ...typesafeRows(ctx.say, draw)] },
+    { id: "integrations", title: "settings.integrations", rows: () => [linearRow(), githubRow()] },
   ] },
   { id: "analytics", title: "settings.analytics", description: "settings.analytics.intro", glyph: "signal", sections: [
     { id: "telemetry", title: "telemetry.title", rows: telemetryRows, keywords: ["history.title"] },
@@ -222,7 +220,7 @@ export function draw() {
       const results = h("div", "settings-panel settings-results");
       for (const candidate of PAGES) for (const section of candidate.sections) {
         if (section.id === "conversation" && !conversationModesEnabled) continue;
-        const words = [t(candidate.title), t(section.title), ...(section.keywords ?? []).map(key => t(key)), section.id === "accounts" ? "Claude Codex Antigravity Cursor" : "", section.id === "integrations" ? "Linear GitHub TypeSafe" : ""];
+        const words = [t(candidate.title), t(section.title), ...(section.keywords ?? []).map(key => t(key)), section.id === "accounts" ? "Claude Codex Antigravity Cursor" : "", section.id === "integrations" ? "Linear GitHub" : ""];
         if (!matchesSettings(searchQuery, words.join(" "))) continue;
         const result = button("", () => navigate(candidate.id, section.id), "ghost", "settings.search.result");
         result.classList.add("settings-result");

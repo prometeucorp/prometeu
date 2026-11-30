@@ -79,7 +79,6 @@ export type Commands = {
   cloud_organizations: { args: undefined; result: { user: CloudStatus["user"]; origin: string; organizations: Organization[] } };
   cloud_relay_ticket: { args: { organization: string; user: string; expectedOrigin: string }; result: string };
   cloud_status: { args: { refresh: boolean }; result: CloudStatus };
-  context_evaluate: { args: { request: import("./evaluation").EvaluationRequest }; result: import("./evaluation").EvaluationResult };
   create_path: { args: { id: string; rel: string; dir: boolean }; result: void };
   create_scripts_file: { args: { id: string }; result: string };
   create_workspace: { args: { draft: Draft; cols: number; rows: number }; result: T.Workspace };
@@ -211,9 +210,6 @@ export type Commands = {
   team_security: { args: undefined; result: unknown };
   team_security_set: { args: { state: unknown }; result: void };
   trash_path: { args: { id: string; rel: string }; result: void };
-  typesafe_remove_key: { args: undefined; result: import("./evaluation").EvaluationStatus };
-  typesafe_save_key: { args: { key: string }; result: import("./evaluation").EvaluationStatus };
-  typesafe_set_enabled: { args: { enabled: boolean }; result: import("./evaluation").EvaluationStatus };
   terminal_close: { args: { id: string }; result: void };
   terminal_create: { args: { folder: string | null }; result: T.TerminalSession };
   terminal_rename: { args: { id: string; name: string | null }; result: void };
@@ -223,7 +219,6 @@ export type Commands = {
   telemetry_events: { args: { filter: import("./telemetry").TelemetryFilter; cursor?: import("./telemetry").TelemetryCursor }; result: import("./telemetry").TelemetryPage };
   telemetry_export: { args: { filter: import("./telemetry").TelemetryFilter; path: string }; result: null };
   telemetry_clear: { args: undefined; result: null };
-  typesafe_status: { args: undefined; result: import("./evaluation").EvaluationStatus };
   usage: { args: undefined; result: Usage };
   usage_refresh: { args: { provider?: T.ProviderId }; result: void };
   workspace_branch: { args: { id: string }; result: string | null };

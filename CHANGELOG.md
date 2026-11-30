@@ -395,16 +395,6 @@ commits. The release notes on GitHub for a version are its section in this file.
 
 - **analytics:** Send anonymous usage events to understand which features are used
 
-## [0.30.0] - 2026-10-23
-
-### New
-
-- **typesafe:** Replace the request review with a key test in settings
-
-### Fixes
-
-- **typesafe:** Keep a pending key test from starting a second request
-
 ## [0.29.1] - 2026-10-15
 
 ### Fixes
@@ -566,16 +556,6 @@ commits. The release notes on GitHub for a version are its section in this file.
 
 - **viewer:** Keep the change gutter cheap on large edits
 
-## [0.20.0] - 2026-09-28
-
-### New
-
-- **review:** Show the calibrated model and optional review history
-
-### Fixes
-
-- **review:** Keep calibration collection reliable after clearing
-
 ## [0.19.0] - 2026-09-27
 
 ### New
@@ -644,8 +624,6 @@ commits. The release notes on GitHub for a version are its section in this file.
 - **linux:** Attach screenshots pasted into the chat
 - **linux:** Read pasted screenshots from the gtk clipboard
 - **linux:** Keep screenshot paste responsive
-- **typesafe:** Make request review work with Jev
-- **settings:** Show TypeSafe key prerequisite
 - **chat:** Keep sent attachment tags inside the bubble on desktop and mobile
 - **telemetry:** Keep local history accurate and responsive
 - **telemetry:** Preserve existing files when export fails
@@ -675,8 +653,6 @@ commits. The release notes on GitHub for a version are its section in this file.
 - **files:** Tint changed files and show deleted ones struck through
 - **files:** Right-click a file in the tree to send it to the conversation
 - **viewer:** Preview markdown files in reader mode
-- **settings:** Connect an optional typesafe key
-- **launcher:** Review a request for missing context before starting
 - **changes:** Right-click a changed file to open, stage, discard or copy its path
 - **launcher:** Start a conversation from a skill with a project-declared artifact path
 - **viewer:** Find text in the open file and quick-open files by name
@@ -693,7 +669,6 @@ commits. The release notes on GitHub for a version are its section in this file.
 - **viewer:** Refresh markdown preview when discarding draft
 - **chat:** Keep the conversation working until its subagents finish
 - **chat:** Stop a resumed turn from settling on its subagents
-- **settings:** Bind typesafe evaluations to the key they read and bound their context
 - **changes:** Recheck git availability when a menu item runs
 - **launcher:** Keep the chosen skill across provider switches and resumes
 - **viewer:** Keep quick open and find results accurate while typing and editing

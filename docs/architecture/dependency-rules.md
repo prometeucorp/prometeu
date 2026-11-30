@@ -131,15 +131,6 @@ hooks on the member. The composition root selects their order. `src/team.ts` is
 the desktop shell. No `team-*.ts` file imports `@tauri-apps`, `./ipc`, `./mock`
 or `./team`. Refer to [ADR 0026](../decisions/0026-portable-collaboration-core.md).
 
-### Context evaluation
-
-The context evaluation changes with the external service and its network
-format. Features send closed questions through the port in
-`evaluation.rs`/`evaluation.ts` and apply their own rules. The credential, the
-transport, the retries and the vendor validation stay in `typesafe.rs`. A
-consumer imports only the port types. In tests, it operates with a fake port.
-Refer to [ADR 0058](../decisions/0058-optional-context-evaluation.md).
-
 ### Local system
 
 Git, files, PTY, processes and the embedded browser are external effects. You
