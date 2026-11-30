@@ -34,9 +34,13 @@ env:
   REPO: ${{ github.repository }}
 
 jobs:
+  # The same gates as CI, for this commit. No job signs or writes the draft before they pass.
+  checks:
+    uses: ./.github/workflows/ci.yml
+
   build:
     name: Build and sign macOS
-    needs: remote-host
+    needs: [checks, remote-host]
     runs-on: macos-latest
     environment: release
     outputs:
@@ -71,11 +75,8 @@ jobs:
 
       - run: npm ci
 
-      - name: navegador dos testes de fluxo
-        run: npx playwright install chromium webkit
-
-      # Run the same CI gates before signing or publishing.
-      - run: npm run check
+      # The checks job validated this commit; the backend embeds the built frontend.
+      - run: npm run design-system:build && npx vite build
 
       - name: versão e notas
         id: notes
@@ -147,7 +148,7 @@ jobs:
           mv src-tauri/remote-host/prometeu-host src-tauri/remote-host/prometeu-host-x86_64-linux
           chmod 755 src-tauri/remote-host/prometeu-host-x86_64-linux
 
-      # npm run check already produced and validated dist; keep the local Tauri hook unchanged.
+      # The step above produced dist; keep the local Tauri hook unchanged.
       - name: Build signed macOS packages
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -216,6 +217,7 @@ jobs:
   # Build independently; only the final job writes the shared draft and latest.json.
   linux:
     name: Build and sign Linux
+    needs: checks
     runs-on: ubuntu-22.04
     environment: release
     steps:
@@ -252,9 +254,8 @@ jobs:
           python-version: '3.12'
 
       - run: npm ci
-      - run: npm run build
-      - run: npm run test:rust
-      - run: npm run lint:rust
+      # The checks job validated this commit; the backend embeds the built frontend.
+      - run: npm run design-system:build && npx vite build
 
       - name: Build signed AppImage
         env:
@@ -317,7 +318,7 @@ jobs:
 
   verify:
     name: Assemble and verify draft
-    needs: [build, linux]
+    needs: [checks, build, linux]
     if: github.ref_type == 'tag'
     runs-on: macos-latest
     # Drafts are visible only to write access, so downloading one needs contents: write.

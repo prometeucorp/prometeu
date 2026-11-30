@@ -114,7 +114,7 @@ npm run check
 - All the tests.
 - Clippy. Clippy warnings are errors.
 
-It is the same primary validation as in CI.
+CI runs the same gates in parallel jobs. Refer to [CI](release.md#ci).
 
 The terminal helper gate runs after the frontend build. It examines the types
 and the differential tests of the helper. It builds the pinned SEA and runs it
@@ -263,8 +263,9 @@ Chromium runs the full lean browser suite. WebKit runs only the scenarios with
 the explicit tag `@webkit`. These scenarios are a representative core journey
 and the checks that have a specified engine risk. If the title of a test has the
 name of a feature, this is not a cause to run its full test group two times. CI
-keeps one Playwright worker. Decrease the browser work that is not necessary. Do not
-increase the concurrency.
+runs each browser project in its own job. Each job keeps one Playwright worker.
+Decrease the browser work that is not necessary. Do not increase the concurrency
+in a job.
 
 CI captures traces at the first retry and screenshots after a failure. Local
 runs keep traces after a failure, because they do not retry. Thus, for a CI
