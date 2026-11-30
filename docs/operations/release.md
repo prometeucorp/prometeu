@@ -37,18 +37,36 @@ The `commits` job examines each commit of the pull request.
 ## CI
 
 `.github/workflows/ci.yml` runs on pull requests, also from forks, and on
-pushes to `main`. It runs on runners that GitHub hosts:
+pushes to `main`. The release workflow also calls it. It runs the gates of
+`npm run check` in parallel jobs on runners that GitHub hosts:
 
-- `macos` installs Chromium and WebKit and runs `npm run check`.
-- `linux` uses the same Ubuntu 22.04 baseline as the release. It installs the
-  WebKitGTK development packages. It runs `npm run build`,
+- `macos` runs `npm run architecture:check`, `npm run format:check`,
   `npm run terminal-state:check`, `npm run test:rust` and `npm run lint:rust`.
-  These commands include the Linux `cfg` branches. Refer to [Linux](linux.md).
+- `linux` uses the same Ubuntu 22.04 baseline as the release. It installs the
+  WebKitGTK development packages. It runs `npm run terminal-state:check`,
+  `npm run test:rust` and `npm run lint:rust`. These commands include the
+  Linux `cfg` branches. Refer to [Linux](linux.md).
+- `web` runs the gates that use neither Rust nor a browser:
+  `npm run docs:check`, `npm run test:scripts`, `npm run build`,
+  `npm run test:contracts`, `npm run build:mobile`, `npm run test:release` and
+  `npm run test:web`. These gates do not depend on the host system. Thus, the
+  job runs on Linux.
+- `e2e` runs `npm run test:e2e` on macOS. Each Playwright project has its own
+  job, and each job installs only its browser. The Chromium job also runs
+  `npm run analytics:check`, because that check uses Chromium.
 - `commits` examines each commit message of the pull request.
 
+The backend embeds the built frontend. Thus, the `macos` and `linux` jobs build
+the frontend before the Rust commands. They do not do the typecheck again,
+because the `web` job does it.
+
+The parallel jobs must not run fewer gates than `npm run check`.
+`scripts/ci-gates.test.mjs` is part of `npm run test:scripts`. It stops with a
+failure if a gate of `npm run check` or a Playwright project has no CI step.
+
 The `test:rust` and `lint:rust` runs on macOS and Linux include all workspace
-crates. `npm run architecture:check` in `npm run check` examines the limits of
-the crate graph. GitHub discards the hosted runners after each job, and the
+crates. `npm run architecture:check` examines the limits of the crate graph.
+GitHub discards the hosted runners after each job, and the
 workflow has no secrets. Thus, the code of a fork runs without risk. Do not
 add a self-hosted runner in this repository. The code is public, and the
 pull request of a fork controls what the job runs.
@@ -74,6 +92,12 @@ them to the remote.
 The release workflow builds the two platforms into one draft in this
 repository. It uses the `GITHUB_TOKEN` of the job. The desktop application has
 one version, one tag and one changelog. There is no release PAT.
+
+The release workflow calls the CI workflow for the release commit. The jobs
+that use signing credentials and the job that writes the draft start only after
+all CI gates are satisfactory. Thus, the release jobs do not run the gates
+again. `scripts/ci-gates.test.mjs` stops with a failure if one of these jobs
+does not need the gates.
 
 | Platform | Build runner | Install asset | Update asset |
 | --- | --- | --- | --- |
@@ -123,8 +147,9 @@ prepares the caches for the test and Clippy profiles. The build of the optimized
 dependencies can start without a cache. This does not occur if a compatible
 release build filled the cache of the default branch before.
 
-The macOS and Linux release jobs use the frontend output that they validated
-before. To do this, they override the `beforeBuildCommand` of Tauri only in CI.
+The macOS and Linux release jobs build the frontend one time, in a step before
+the Tauri build. To do this, they override the `beforeBuildCommand` of Tauri
+only in CI.
 A local `tauri build` keeps its usual frontend build hook.
 
 The macOS build uses `npm run build:app`. This command does these steps:

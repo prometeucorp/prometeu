@@ -1,5 +1,7 @@
 # Validate frontend types, web/Rust tests, Rust formatting, Clippy and commit messages on PRs and main
-# pushes.
+# pushes. The jobs split the gates of `npm run check` so they run in parallel;
+# scripts/ci-gates.test.mjs fails when a gate of that chain is missing here.
+# The release workflow calls this workflow and needs it before it signs anything.
 # Desktop jobs run on macOS/Linux. PRs from forks also run here: hosted runners are disposable and
 # the workflow holds no secrets, which keeps untrusted code harmless.
 # Never register a self-hosted runner on this repository (ADR 0040).
@@ -9,12 +11,14 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
 
+# github.workflow is the caller's name in a called run, so a release never cancels a main run.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -46,22 +50,16 @@ jobs:
 
       - run: npm ci
 
-      - name: navegador dos testes de fluxo
-        run: npx playwright install chromium webkit
+      # The crate graph check needs cargo.
+      - run: npm run architecture:check
+      - run: npm run format:check
+      # The backend embeds the built frontend; the web job typechecks it.
+      - run: npm run design-system:build && npx vite build
+      - run: npm run terminal-state:check
+      - run: npm run test:rust
+      - run: npm run lint:rust
 
-      # Run formatting, type checks, the Tauri-required frontend build, web/Rust tests and Clippy for
-      # every target.
-      - run: npm run check
-
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: failure()
-        with:
-          name: playwright-report-${{ github.run_id }}
-          path: playwright-report/
-          if-no-files-found: ignore
-          retention-days: 7
-
-  # Covers the Linux cfg branches; the web and E2E suites stay on macOS.
+  # Covers the Linux cfg branches.
   linux:
     name: linux
     runs-on: ubuntu-22.04
@@ -95,11 +93,77 @@ jobs:
 
       - run: npm ci
 
-      # The backend embeds the built frontend.
-      - run: npm run build
+      # The backend embeds the built frontend; the web job typechecks it.
+      - run: npm run design-system:build && npx vite build
       - run: npm run terminal-state:check
       - run: npm run test:rust
       - run: npm run lint:rust
+
+  # The gates that need neither Rust nor a browser. They do not depend on the host system.
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.14.0
+          cache: npm
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+
+      - run: npm ci
+
+      - run: npm run docs:check
+      - run: npm run test:scripts
+      - run: npm run build
+      - run: npm run test:contracts
+      - run: npm run build:mobile
+      - run: npm run test:release
+      - run: npm run test:web
+
+  # One job for each browser project, on the same runner type as before. Each job keeps one
+  # Playwright worker, so tests never compete for a CPU.
+  e2e:
+    name: e2e ${{ matrix.project }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.14.0
+          cache: npm
+
+      - run: npm ci
+
+      - name: navegador dos testes de fluxo
+        run: npx playwright install ${{ matrix.project }}
+
+      # The component contract check drives Chromium.
+      - run: npm run analytics:check
+        if: matrix.project == 'chromium'
+
+      - run: npm run test:e2e -- --project=${{ matrix.project }}
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.project }}-${{ github.run_id }}
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
 
   commits:
     name: mensagens de commit
