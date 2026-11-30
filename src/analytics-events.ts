@@ -7,7 +7,7 @@ export type FeatureEvent =
   | { name: "preference_changed"; setting: "language" | "dictation_language" | "default_model" | "default_effort" | "conversation_mode" | "notifications" }
   | { name: "resource_action_used"; kind: "mcp" | "plugin" | "skill"; action: "save" | "remove" | "install" | "update" | "copy" | "share" | "authenticate" | "disconnect" | "check" | "discover" | "generate" }
   | { name: "resource_selection_changed"; kind: "mcp" | "plugin" | "skill"; scope: "defaults" | "global" | "workspace" | "project" }
-  | { name: "integration_action_used"; integration: "linear" | "github" | "typesafe" | "cloud"; action: "connect" | "disconnect" | "configure" | "test" }
+  | { name: "integration_action_used"; integration: "linear" | "github" | "cloud"; action: "connect" | "disconnect" }
   | { name: "provider_account_action_used"; provider: ProviderId; action: "login_start" | "login_cancel" | "select" | "remove" }
   | { name: "action_configuration_changed"; kind: "command" | "profile" | "project" | "pr_action"; action: "save" | "remove" }
   | { name: "issue_action_used"; integration: "linear" | "github"; action: "claim" | "open_source" | "open_workspace" | "prepare_workspace" }

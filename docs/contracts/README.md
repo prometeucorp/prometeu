@@ -11,7 +11,6 @@ limits between processes or layers.
 - [Optional Prometeu account](cloud-account.md) — The SaaS, the authentication in the browser, the desktop connection and the private storage.
 - [Personal catalog and local items](cloud-catalog.md) — Plugins, MCP servers and skills in the SaaS, with private items and explicit sharing on the desktop.
 - [Organizations in Prometeu Cloud](cloud-organizations.md) — Operations on organizations, invitations, catalogs and access to the relay.
-- [Optional context evaluation](context-evaluation.md) — The TypeSafe adapter with the key of the person, the evaluation port and the key test in Settings.
 - [Conversation Events v1](conversation-events-v1.md) — The canonical protocol that Prometeu owns.
 - [Cursor CLI](cursor.md) — The ACP transport, the external account, the conversation lifecycle and the limits of the capabilities.
 - [Desktop presentation](desktop-presentation.md) — Typed snapshots, callbacks, focus and the lifetime of resource views.

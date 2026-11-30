@@ -39,7 +39,6 @@ mod desktop_entry;
 mod dock;
 mod domain;
 mod embedded_mcp;
-mod evaluation;
 mod feedback;
 mod file_drop;
 mod github;
@@ -76,7 +75,6 @@ mod todos;
 mod tool_materialization;
 mod transcript;
 mod transcript_store;
-mod typesafe;
 mod usage;
 mod usage_scheduler;
 mod workspace_lifecycle;
@@ -463,11 +461,6 @@ fn main() {
             skills::skill_save,
             skills::skill_remove,
             kickoff::plugin_skills,
-            typesafe::typesafe_status,
-            typesafe::typesafe_save_key,
-            typesafe::typesafe_remove_key,
-            typesafe::typesafe_set_enabled,
-            typesafe::context_evaluate,
             remote::machines,
             remote::machine_save,
             remote::machine_remove,

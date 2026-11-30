@@ -16,7 +16,7 @@ test("catalog extracts authored identities, preserves composed gaps, and rejects
       row.dataset.track = authoredPrefix + ".select";
       input.value = "/private/project";
       menuButton("Private project", () => items, "resources.add");
-      ui.password("Private password", labels, "typesafe.key");
+      ui.password("Private password", labels, "secret.key");
       passwordToggle(control, labels, visible ? "secret.show" : "secret.hide");
       empty("Private title", "Private body", ["Private action", run, "workspace.create"]);
       empty(title, description, [label, run, failed ? "issues.refresh" : "issues.connect"] as const);
@@ -70,7 +70,7 @@ test("catalog extracts authored identities, preserves composed gaps, and rejects
     assert.deepEqual(catalog.controls.map(control => control.target), [
       "actions.inherit", "actions.newCommand", "actions.scope", "file.folder", "file.open", "git.conflict.resolve", "git.conflict.result", "git.refresh",
       "github.connect", "github.refresh", "issues.connect", "issues.refresh", "mcp.field.command", "plugin.make.prompt",
-      "resources.add", "resources.defaults", "secret.hide", "secret.show", "shared.action", "typesafe.key", "workspace.create", "workspace.open",
+      "resources.add", "resources.defaults", "secret.hide", "secret.show", "shared.action", "secret.key", "workspace.create", "workspace.open",
     ].sort((a, b) => a.localeCompare(b)));
     assert.deepEqual(catalog.controls.find(control => control.target === "shared.action").sources, ["src/action-settings.ts", "src/workspace-changes.ts"]);
     assert.deepEqual(catalog.controls.find(control => control.target === "workspace.open").sources, ["index.html", "src/example.ts"]);

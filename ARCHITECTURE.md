@@ -223,18 +223,6 @@ The desktop merges shared definitions with private items. See the
 in operations. See the [contract](docs/contracts/cloud-account.md) and
 [ADR 0015](docs/decisions/0015-cloud-rails.md).
 
-## Optional context evaluation
-
-`evaluation.rs` contains a port that the application owns. The port puts text
-into one class. It uses a closed question with a small set of answers.
-`typesafe.rs` is its only adapter. It keeps the API key of the person in a
-private file. No feature uses the port since the removal of the request review
-in the launcher. Settings only saves the key and tests it with a synthetic request that
-does not change. The port does not use the agent provider, the Cloud account, the
-timeline or the relay. See the
-[contract](docs/contracts/context-evaluation.md) and
-[ADR 0058](docs/decisions/0058-optional-context-evaluation.md).
-
 ## Local delegation
 
 The built-in `prometeu` MCP is available, but it is not active by default.
@@ -420,7 +408,6 @@ All the rules and the current state of each rule are in
 | Git and files | `src/workspace-changes.ts`, `src/changes-menu.ts`, `src/file-menu.ts`, `src/diff.ts`, `src/viewer.ts`, `src/find.ts`, `src/quick-open.ts`, `src/csv.ts`, `src-tauri/src/session/find.rs`, `src-tauri/src/session/git.rs`, `src-tauri/src/session/diff.rs`, `src-tauri/src/session/files.rs` |
 | MCP and plugins | `src/mcp.ts`, `src/plugins.ts`, `src-tauri/src/mcp.rs`, `src-tauri/src/plugins.rs`, `docs/contracts/plugin-marketplace.md` |
 | collaboration | shells `src/team.ts` (desktop) and `src/mobile/` (browser, bundle for the Cloud). Core: `src/team-member.ts`, `src/team-ports.ts`. Features: `src/team-owner.ts`, `src/team-viewer.ts`, `src/team-comments.ts`. Transport and rights: `src/team-transport.ts`, `src/team-control.ts`, `src/team-rights.ts`, `relay/src/` |
-| optional context evaluation | `src-tauri/src/evaluation.rs` (port), `src-tauri/src/typesafe.rs` (adapter, key), `src/evaluation.ts` (IPC types), `src/typesafe-settings.ts` (key and test) |
 | bounded command execution | `src-tauri/crates/core/src/command.rs` (ports), `src-tauri/crates/process/src/command.rs` and `query.rs` (Unix implementations) |
 | terminal execution | `src-tauri/crates/core/src/terminal.rs` (ports and output), `src-tauri/crates/process/src/terminal.rs` (Unix PTYs), `src-tauri/src/pty.rs` (desktop composition) |
 | terminal and preview | `src/dock*.ts`, `src/term.ts`, `src/browser.ts`, `src-tauri/src/dock.rs`, `src-tauri/src/pty.rs` |

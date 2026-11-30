@@ -41,7 +41,7 @@ the folder. Thus it tells if the app can delete the folder.
 
 Git clones of GitHub URLs go into `<root>/plugins/<owner>-<repo>`. Thus two
 repositories with the same basename (for example `caldoai/skills` and
-`typesafe-ai/skills`) do not go into the same folder. Other Git hosts continue
+`example-org/skills`) do not go into the same folder. Other Git hosts continue
 to use the basename of the repository.
 
 When the importer installs a marketplace repository, it looks for these items in

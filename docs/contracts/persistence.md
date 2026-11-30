@@ -48,7 +48,6 @@ isolated copies of the app use it most.
 | Linear OAuth credential | `<root>/linear.json` | `linear.rs`. Private access and refresh tokens, the account identity and the granted scopes. Refer to [Linear issues](linear-issues.md). |
 | Linear issue cache | `<root>/linear-issues.json` | `linear.rs`. Private lists of assigned and available issues, with the fetch time. Refer to [Linear issues](linear-issues.md). |
 | GitHub App credential | `<root>/github.json` | `github_auth.rs`. Private access and refresh tokens, the expiry time and the login. IPC does not send them at any time. Refer to [GitHub issues](github-issues.md). The app ignores the retired `<root>/github-issues.json`. |
-| optional TypeSafe key and its enabled state | `<root>/typesafe.json` | `typesafe.rs`. Private and disabled by default. Refer to [context evaluation](context-evaluation.md). |
 | consent for product analytics | `<root>/analytics-enabled.json` | `analytics.rs`. A private JSON boolean. A missing or incorrect file disables capture and causes the question at startup. A saved boolean of either value stops the question. Refer to [product analytics](product-analytics.md). |
 | identity for product analytics | `<root>/analytics-id` | `analytics.rs`. A private random UUID. The app makes it only when the consent and the build key let capture occur. The file alone does not show consent. |
 | V1 transcript for Codex, Antigravity, Cursor and all providers in terminal mode | `<root>/chats/<tab>.jsonl` | `transcript_store.rs`, through the core conversation stream |
@@ -223,22 +222,6 @@ the same cryptographic channel.
 
 Tests: `src/team-security.test.ts` and the `src-tauri/src/team.rs` tests.
 Network contract and limits: [relay v4](relay-v4.md).
-
-## Optional context evaluation
-
-`typesafe.json` is additive: `{ version: 1, enabled, key }`. Each field has a
-default value. These conditions keep the integration disabled:
-
-- The file is missing.
-- The installation is from a previous version.
-- The file does not have a key and `enabled: true` together.
-
-When you save a key, the integration does not become enabled. When you remove
-the key, the app deletes the file. An unreadable file stays disabled. Settings
-shows the problem, and work continues. The key does not go into the board, the
-transcripts, `team.json`, the relay or the Cloud catalogs at any time. No IPC
-result returns it. Tests: `src-tauri/src/typesafe.rs`. Refer to the
-[contract](context-evaluation.md).
 
 ## GitHub notification read state
 

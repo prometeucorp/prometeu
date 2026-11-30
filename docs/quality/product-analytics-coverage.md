@@ -42,7 +42,7 @@ token, which the code author writes.
 | MCP setup | Explicit resource setup, authentication, check, discovery and selection. Configuration is not a call. |
 | Plugins/skills | Install, save, update, remove, catalog actions and selection. Plugin generation means that the job is accepted. |
 | Actions | Prompt expansion or agent launch, and configuration changes. No custom names. |
-| Integration setup | Explicit setup actions for Linear, GitHub, Cloud and TypeSafe. Refer to the contract for the authentication limits. |
+| Integration setup | Explicit setup actions for Linear, GitHub and Cloud. Refer to the contract for the authentication limits. |
 | Issues/PRs | Claim, open from the source or from a current workspace, and launcher preparation. The creation of a workspace stays a different event. |
 | Notification inbox | Explicit read, open and navigation actions. No arrivals and no background fetches. |
 | Local alerts/island | Preference actions and the navigation and answers in the island. A delivery alone is not use. |
@@ -55,7 +55,6 @@ token, which the code author writes.
 | Resource inheritance/trust | Default, global and workspace selection, and explicit project trust decisions. No conclusion about provider calls. |
 | Machine status/power | Open of the machine and quota panels. Named keep-awake controls. No background samples. |
 | Local history | The panel comes into view, explicit refresh, filter, export and clear. All history content stays local. |
-| Optional TypeSafe setup | Configuration and the synthetic test only. The evaluator has no feature consumer. |
 
 ## Interaction inventory
 
@@ -132,8 +131,7 @@ These permanent tests apply:
   [`src/workspace-review.test.ts`](../../src/workspace-review.test.ts),
   [`src/voice.test.ts`](../../src/voice.test.ts): the acceptance of an action,
   the storage of a review and the final insertion of dictation.
-- [`src/typesafe-settings.test.ts`](../../src/typesafe-settings.test.ts),
-  [`src/telemetry-settings.test.ts`](../../src/telemetry-settings.test.ts),
+- [`src/telemetry-settings.test.ts`](../../src/telemetry-settings.test.ts),
   [`src/update.test.ts`](../../src/update.test.ts),
   [`src/team-organizations.test.ts`](../../src/team-organizations.test.ts):
   configuration and shell actions that are satisfactory, that have a failure or

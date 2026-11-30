@@ -49,7 +49,7 @@ Use option 3.
   (`skills: "./skills/"`) and a copy of each skill tree. The hub `source` points
   to that package. `from` keeps the Git URL. `made` is true.
 - GitHub clone folders use `owner-repo`. Thus `caldoai/skills` and
-  `typesafe-ai/skills` do not use the same folder. URLs that are not from GitHub
+  `example-org/skills` do not use the same folder. URLs that are not from GitHub
   keep the base name.
 - A plugin update runs discovery again on the clone root. Thus the packages
   that Prometeu made change after `git pull`.

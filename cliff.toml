@@ -42,6 +42,16 @@ tag_pattern = "v[0-9].*"
 sort_commits = "oldest"
 topo_order = false
 commit_parsers = [
+  # Omit notes for a removed integration and its retired UI. Git keeps their history.
+  { sha = "93927709ad67a3bc0a337666d6b4ab0f922e69c0", skip = true },
+  { sha = "91952e5f04bbed01fe5d5bc19847d392c9cecfa9", skip = true },
+  { sha = "a7f6654fb6c74265abd40d8488e8bb52fdf0cf65", skip = true },
+  { sha = "10a45896654b49fca7e8433c35a6019db402045c", skip = true },
+  { sha = "696cc03e6fe7d0d44a8f3675554669901846c4de", skip = true },
+  { sha = "fd94541e7fe97e9b24db2746b332c36cca9fa7f1", skip = true },
+  { sha = "defbb3e2a7c54c535edf3305ff15dea6db36b6ba", skip = true },
+  { sha = "5aa1175ee766f8fa1bb9e180d87f288e6aa1056d", skip = true },
+  { sha = "de3b2f0a18fce7c2dffb6f5a8fde42e1854aca10", skip = true },
   # These commits were labeled fix but only refactored process parameters and development setup. Exclude
   # them without rewriting main.
   { sha = "09b19f1538a3d717e89482c37d5039d86b8fa2f6", skip = true },
