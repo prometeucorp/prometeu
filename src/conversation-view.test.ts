@@ -27,6 +27,8 @@ const fake = vi.hoisted(() => {
   };
 });
 vi.mock("./util", () => ({ h: () => new fake.Element() }));
+vi.mock("./ui", () => ({ button: (label: string, run: () => void, _variant: string, track: string) =>
+  Object.assign(new fake.Element(), { textContent: label, run, track }) }));
 vi.mock("./i18n", () => ({ t: (key: string) => key, fromBack: String }));
 vi.mock("./paste", () => ({ pasteFiles: fake.paste }));
 vi.mock("./icons", () => ({ icon: (name: string) => name }));
@@ -71,8 +73,10 @@ vi.mock("./terminal-conversation", () => ({ TerminalConversationView: class {
   refresh = vi.fn();
   refit = vi.fn();
   resume = vi.fn(async () => {});
+  phase: { phase: string; error: string | null } | null = null;
   running() { return this.key !== null; }
   busy() { return false; }
+  state() { return this.phase ?? { phase: this.key ? "running" : "stopped", error: null }; }
   selection() { return this.selected; }
   paste = vi.fn(async (_text: string) => {});
   inputTarget() { return this.key ? { paste: this.paste, focus: this.focus } : null; }
@@ -256,4 +260,60 @@ it("detaches the terminal and product controls and disposes both owners when a c
   view.dispose(true);
   expect(fake.terminals[0].dispose).toHaveBeenCalledOnce();
   expect(fake.chats[0].dispose).toHaveBeenCalledExactlyOnceWith(true);
+});
+
+it("shows the start, the stop and a failure of the native process with a retry on the terminal", async () => {
+  const { view, host } = open({ native: "terminal" });
+  const state = host.children[0].children[0].children[0] as any;
+  const [text, resume] = state.children;
+  expect(resume.track).toBe("conversation.terminal.resume");
+  await view.attach("native");
+  const terminal = fake.terminals[0];
+  const changed = terminal.open.mock.calls[0][2];
+  changed();
+  expect(state.hidden).toBe(true);
+
+  terminal.phase = { phase: "starting", error: null };
+  changed();
+  expect([state.hidden, state.dataset.phase, text.textContent, resume.hidden]).toEqual([false, "starting", "terminalConversation.starting", true]);
+
+  terminal.phase = { phase: "stopped", error: null };
+  changed();
+  expect([state.hidden, text.textContent, resume.hidden]).toEqual([false, "terminalConversation.stopped", false]);
+
+  terminal.phase = { phase: "stopped", error: "resume failed" };
+  changed();
+  expect(text.textContent).toBe("resume failed");
+  resume.run();
+  expect(terminal.resume).toHaveBeenCalledOnce();
+
+  await view.attach("legacy");
+  expect(state.hidden).toBe(true);
+});
+
+it("attaches the terminal when the board gives a new tab its mode after the attachment", async () => {
+  const modes: Record<string, "chat" | "terminal"> = {};
+  const { view } = open(modes);
+  await view.attach("new");
+  expect(fake.terminals).toHaveLength(0);
+  view.refresh();
+  expect(fake.chats[0].attach).toHaveBeenCalledOnce();
+
+  modes.new = "terminal";
+  view.refresh();
+  await vi.waitFor(() => expect(fake.terminals[0]?.attach).toHaveBeenCalledWith("new"));
+  expect(fake.chats[0].attach).toHaveBeenCalledTimes(2);
+  view.refresh();
+  expect(fake.terminals[0].attach).toHaveBeenCalledOnce();
+  // A closed tab has no mode on the board; its view waits for the next attachment.
+  delete modes.new;
+  view.refresh();
+  expect(fake.chats[0].attach).toHaveBeenCalledTimes(2);
+
+  // The owner runs the native process of a shared conversation; its viewer keeps the transcript.
+  modes.remote = "terminal";
+  view.attachRemote("remote", new Uint8Array([1]));
+  view.refresh();
+  expect(fake.terminals[0].attach).toHaveBeenCalledOnce();
+  expect(fake.chats[0].attach).toHaveBeenCalledTimes(2);
 });

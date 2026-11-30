@@ -27,6 +27,8 @@ export type TermOptions = {
   error?: (error: unknown) => void;
   selectionChanged?: () => void;
   exited?: () => void;
+  /// A numbered live frame did not follow the restored one. Return true to restore again.
+  desynced?: () => boolean;
 };
 
 /// WebKitGTK reports an input method commit without preedit (fcitx dead keys) as a compositionend
@@ -56,7 +58,7 @@ export function wordJump(event: Pick<KeyboardEvent, "type" | "key" | "altKey" | 
 export class Term {
   private term: Terminal;
   private fit = new FitAddon();
-  private gpu = false;
+  private gpu: WebglAddon | null = null;
   private decoder = new TextDecoder("utf-8");
   private host!: HTMLElement;
   private linkHovered = false;
@@ -69,6 +71,9 @@ export class Term {
   private heldClosed: { generation?: string }[] = [];
   private generation: string | undefined;
   private sequence = -1;
+  /// The backend numbers every frame after this snapshot, so a skipped frame is detectable.
+  private numbered = false;
+  private stale = false;
   private acceptsInput = false;
   private repliesOwnedByHost = false;
   private origin: ReturnType<typeof terminalInputOrigin> | undefined;
@@ -181,14 +186,18 @@ export class Term {
 
   /// xterm's default DOM renderer rebuilds row elements on every write and makes typing lag in
   /// WebKit. WebGL draws from a glyph atlas; without WebGL2, or after a lost context, xterm keeps
-  /// or returns to the DOM renderer.
+  /// or returns to the DOM renderer. WebKit drops contexts after sleep and when a page has too
+  /// many, so each attachment tries WebGL again and the slow renderer does not become permanent.
   private accelerate() {
     if (this.gpu) return;
     try {
       const webgl = new WebglAddon();
-      webgl.onContextLoss(() => { webgl.dispose(); this.gpu = false; });
+      webgl.onContextLoss(() => {
+        webgl.dispose();
+        if (this.gpu === webgl) this.gpu = null;
+      });
       this.term.loadAddon(webgl);
-      this.gpu = true;
+      this.gpu = webgl;
     } catch {
       // DOM rendering still works.
     }
@@ -242,6 +251,8 @@ export class Term {
     this.heldClosed = [];
     this.generation = undefined;
     this.sequence = -1;
+    this.numbered = false;
+    this.stale = false;
     this.decoder = new TextDecoder("utf-8");
     this.term.reset();
   }
@@ -262,8 +273,13 @@ export class Term {
   }
 
   private write(bytes: number[], seq: number, generation?: string) {
-    if (generation !== this.generation) return;
+    if (generation !== this.generation || this.stale) return;
     if (seq <= this.sequence) return;
+    // Later bytes cannot repair a skipped frame. Stop writing until the owner restores a snapshot.
+    if (this.numbered && seq !== this.sequence + 1 && this.options.desynced?.()) {
+      this.stale = true;
+      return;
+    }
     this.sequence = seq;
     this.term.write(this.decoder.decode(new Uint8Array(bytes), { stream: true }));
   }
@@ -314,6 +330,7 @@ export class Term {
     await this.parsed("");
     if (this.disposed || version !== this.attachVersion) return;
     this.term.reset();
+    this.accelerate();
     this.repliesOwnedByHost = snapshot.queryReplies === "host";
     if (this.repliesOwnedByHost && !this.origin?.supported) throw 'i18n:{"code":"err.terminalAgent.screen"}';
     if (snapshot.screen) {
@@ -333,6 +350,7 @@ export class Term {
     }
     if (this.disposed || version !== this.attachVersion) return;
     this.sequence = snapshot.seq ?? -1;
+    this.numbered = snapshot.seq !== undefined;
     this.generation = snapshot.generation;
     const held = this.held ?? [];
     this.held = null;

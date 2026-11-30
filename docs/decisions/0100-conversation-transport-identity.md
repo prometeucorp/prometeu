@@ -43,7 +43,9 @@ the tab. This rule includes the resume of an action profile.
 structured conversation, and Terminal uses the native TUI. A terminal tab does
 not have a second transcript screen or a local control to change the screen.
 The terminal fills its area. It does not have a permanent composer, a footer
-with controls or controls above the native output.
+with controls or controls above the native output. While no native process
+operates, the terminal shows one state line with the start, the stop or the
+failure, and the manual resume. The line goes away when a process operates.
 
 - The workspace menu at the right of the central tab bar opens a dialog. The
   context menus of tabs and the menus of the desk header also open it. This
@@ -81,7 +83,8 @@ and its process does not operate, Prometeu resumes its saved session automatical
 occurs after the app starts again. Thus the selected interface comes back
 without one more click or a synthetic message. The resume stays bound to the
 current native identity and to the launch checks. Surfaces that operate at the
-same time do not make two processes. A failure shows a manual retry. Prometeu
+same time do not make two processes. A failure stays on the terminal with its
+cause and a manual retry. Prometeu
 does not start the process again and again without a limit. Terminal tabs that
 the person did not open do not launch only because they are on the board.
 

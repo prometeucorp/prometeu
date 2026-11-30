@@ -1579,6 +1579,8 @@ export const PT = {
   "terminalConversation.tools.pending": "Ferramentas da conversa · pendências",
   "terminalConversation.context.remove": "Remover texto preparado",
   "terminalConversation.resume": "Retomar terminal",
+  "terminalConversation.starting": "Iniciando o terminal do agente…",
+  "terminalConversation.stopped": "O terminal do agente parou.",
   "terminalConversation.queued": "Mensagem na fila",
   "terminalConversation.decisions.local": "Responda aprovações e perguntas no terminal nativo.",
   "terminalConversation.decisions.remote": "O responsável responde aprovações e perguntas no terminal dele.",

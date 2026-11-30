@@ -4,6 +4,7 @@ import { icon } from "./icons";
 import type { Item } from "./menu";
 import { pasteFiles } from "./paste";
 import { TerminalConversationView } from "./terminal-conversation";
+import { button } from "./ui";
 import { h } from "./util";
 import "./terminal-conversation.css";
 
@@ -15,10 +16,14 @@ export class ConversationView {
   private root!: HTMLElement;
   private chatHost!: HTMLElement;
   private terminalHost!: HTMLElement;
+  private terminalState!: HTMLElement;
+  private terminalStateText!: HTMLElement;
+  private terminalResume!: HTMLElement;
   private toolsAttention = false;
   private key: string | null = null;
   private version = 0;
   private native = false;
+  private remote = false;
   private disposed = false;
   private paste = (event: ClipboardEvent) => {
     if (!this.native) return;
@@ -35,6 +40,19 @@ export class ConversationView {
     this.chatHost = h("div", "chatwrap conversation-product");
     this.terminalHost = h("div", "conversation-terminal");
     this.terminalHost.addEventListener("paste", this.paste, true);
+    // The native screen has no place for a start, a stop or a failure of its own process.
+    this.terminalState = h("div", "conversation-terminal-state");
+    this.terminalState.setAttribute("role", "status");
+    this.terminalStateText = h("span", "");
+    this.terminalResume = button(t("terminalConversation.resume"), () => {
+      const key = this.key;
+      // The button goes away when the process starts. Give the keyboard to the terminal.
+      void this.terminal?.resume().then(() => {
+        if (key && this.key === key && this.native && !this.disposed && this.terminal?.running()) this.terminal.focus();
+      });
+    }, "outline", "conversation.terminal.resume");
+    this.terminalState.append(this.terminalStateText, this.terminalResume);
+    this.terminalHost.append(this.terminalState);
     this.root.append(this.terminalHost, this.chatHost);
     host.append(this.root);
     this.chat.open(this.chatHost, {
@@ -53,6 +71,7 @@ export class ConversationView {
     this.version++;
     // Session metadata resolves through current(), so establish identity before reading it.
     this.key = key;
+    this.remote = false;
     this.native = this.ctx.info().conversationMode === "terminal";
     if (this.native && !this.terminal) {
       this.terminal = new TerminalConversationView();
@@ -70,6 +89,7 @@ export class ConversationView {
     if (this.disposed) return;
     this.version++;
     this.key = key;
+    this.remote = true;
     this.native = false;
     this.terminal?.detach();
     this.chat.attachRemote(key, bytes);
@@ -126,6 +146,13 @@ export class ConversationView {
   }
   focus() { this.native ? this.terminal!.focus() : this.chat.focus(); }
   refresh() {
+    // A new tab can attach before the board that gives its mode. Attach again when that board
+    // comes. If not, the terminal and the transcript both stay hidden. A tab that left the board
+    // has no mode, so only this direction is a correction.
+    if (this.key && !this.native && !this.remote && !this.disposed && this.ctx.info().conversationMode === "terminal") {
+      void this.attach(this.key).catch(error => this.ctx.say(fromBack(error), true));
+      return;
+    }
     this.chat.refresh();
     if (this.native) this.terminal?.refresh();
     this.paint();
@@ -165,5 +192,12 @@ export class ConversationView {
     if (!this.root || this.disposed) return;
     this.root.classList.toggle("conversation-native", this.native);
     this.terminalHost.hidden = !this.native;
+    const state = this.native && this.key ? this.terminal?.state() : undefined;
+    this.terminalState.hidden = !state || state.phase === "running";
+    if (!state) return;
+    this.terminalState.dataset.phase = state.phase;
+    this.terminalStateText.textContent = state.phase === "starting" ? t("terminalConversation.starting")
+      : state.error ?? t("terminalConversation.stopped");
+    this.terminalResume.hidden = state.phase === "starting";
   }
 }

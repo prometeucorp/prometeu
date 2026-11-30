@@ -2,3 +2,9 @@
 .conversation-native > .conversation-product { flex: none; }
 .conversation-terminal { position: relative; flex: 1; min-width: 0; min-height: 0; padding: var(--space-3); background: var(--native-terminal-background, #282c34); }
 .conversation-terminal .xterm { height: 100%; }
+/* The start state shows only when the start is slow, so a usual attachment does not flash it. */
+.conversation-terminal-state { position: absolute; z-index: 3; left: 50%; bottom: var(--space-4); transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-3); width: max-content; max-width: min(560px, calc(100% - var(--space-8))); padding: var(--space-2) var(--space-3); border: 1px solid var(--line-raised); border-radius: var(--r); background: var(--bg-raised); color: var(--fg); font: var(--text-sm)/1.5 var(--font); box-shadow: var(--shadow); }
+.conversation-terminal-state[hidden] { display: none; }
+.conversation-terminal-state .ui-button { flex: none; white-space: nowrap; }
+.conversation-terminal-state[data-phase="starting"] { color: var(--fg-2); animation: conversation-terminal-state-in 0s linear .4s both; }
+@keyframes conversation-terminal-state-in { from { visibility: hidden; } to { visibility: visible; } }

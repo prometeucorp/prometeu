@@ -11,11 +11,18 @@ const fake = vi.hoisted(() => ({
   }[],
   deferWrites: false,
   writes: [] as (() => void)[],
+  webgl: [] as { lose: () => void; disposed: boolean }[],
 }));
 vi.mock("./ipc", () => ({ invoke: fake.invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: fake.listen }));
 vi.mock("@xterm/addon-fit", () => ({ FitAddon: class { fit() {} } }));
-vi.mock("@xterm/addon-webgl", () => ({ WebglAddon: class { onContextLoss() {} dispose() {} } }));
+vi.mock("@xterm/addon-webgl", () => ({ WebglAddon: class {
+  lose = () => {};
+  disposed = false;
+  constructor() { fake.webgl.push(this); }
+  onContextLoss(lost: () => void) { this.lose = lost; }
+  dispose() { this.disposed = true; }
+} }));
 vi.mock("@xterm/xterm", () => ({
   Terminal: class {
     cols = 80;
@@ -72,6 +79,7 @@ beforeEach(() => {
   fake.listen.mockReset().mockResolvedValue(() => {});
   fake.deferWrites = false;
   fake.writes.length = 0;
+  fake.webgl.length = 0;
   dock.detach();
   dock.init(new EventTarget() as HTMLElement, new EventTarget() as HTMLElement, vi.fn());
 });
@@ -540,4 +548,57 @@ it("keeps Alt+arrow word jumps that xterm 6 no longer sends", () => {
   expect(wordJump(key("ArrowLeft", { shiftKey: true }), true)).toBeUndefined();
   expect(wordJump(key("ArrowLeft", { type: "keyup" }), true)).toBeUndefined();
   expect(wordJump(key("ArrowUp"), true)).toBeUndefined();
+});
+
+it("stops output after a skipped frame until the owner restores a new snapshot", async () => {
+  let seq = 1;
+  let restore = true;
+  const desynced = vi.fn(() => restore);
+  const term = new Term(skin, { snapshot: async () => ({ data: bytes("snapshot"), seq, running: true, generation: "new" }), desynced });
+  term.open(new EventTarget() as HTMLElement, vi.fn());
+  await term.attach("agent", Promise.resolve());
+  const native = fake.terminals[fake.terminals.length - 1];
+  receiver("pty")({ payload: ["agent", bytes(" two"), 2, "new"] });
+  receiver("pty")({ payload: ["agent", bytes(" four"), 4, "new"] });
+  receiver("pty")({ payload: ["agent", bytes(" five"), 5, "new"] });
+  expect(native.output).toBe("snapshot two");
+  expect(desynced).toHaveBeenCalledOnce();
+
+  seq = 5;
+  await term.attach("agent", Promise.resolve());
+  receiver("pty")({ payload: ["agent", bytes(" six"), 6, "new"] });
+  expect(native.output).toBe("snapshot six");
+
+  // An owner that declines keeps the previous behavior: later bytes are better than none.
+  restore = false;
+  receiver("pty")({ payload: ["agent", bytes(" nine"), 9, "new"] });
+  receiver("pty")({ payload: ["agent", bytes(" ten"), 10, "new"] });
+  expect(native.output).toBe("snapshot six nine ten");
+  expect(desynced).toHaveBeenCalledTimes(2);
+  term.dispose();
+});
+
+it("does not examine the sequence of a terminal whose snapshot has no number", async () => {
+  const desynced = vi.fn(() => true);
+  const term = new Term(skin, { snapshot: async () => ({ data: bytes("buffer") }), desynced });
+  term.open(new EventTarget() as HTMLElement, vi.fn());
+  await term.attach("shell", Promise.resolve());
+  receiver("pty")({ payload: ["shell", bytes(" live"), 40] });
+  expect(fake.terminals[fake.terminals.length - 1].output).toBe("buffer live");
+  expect(desynced).not.toHaveBeenCalled();
+  term.dispose();
+});
+
+it("uses WebGL again on the next attachment after the context is lost", async () => {
+  const term = new Term(skin, { snapshot: async () => ({ data: [], seq: 0, running: true, generation: "new" }) });
+  term.open(new EventTarget() as HTMLElement, vi.fn());
+  expect(fake.webgl).toHaveLength(1);
+  await term.attach("agent", Promise.resolve());
+  expect(fake.webgl).toHaveLength(1);
+  fake.webgl[0].lose();
+  expect(fake.webgl[0].disposed).toBe(true);
+  await term.attach("agent", Promise.resolve());
+  expect(fake.webgl).toHaveLength(2);
+  expect(fake.webgl[1].disposed).toBe(false);
+  term.dispose();
 });

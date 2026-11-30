@@ -1546,6 +1546,8 @@ export const EN: Record<keyof typeof pt.PT, string> = {
   "terminalConversation.tools.pending": "Conversation tools · pending items",
   "terminalConversation.context.remove": "Remove staged text",
   "terminalConversation.resume": "Resume terminal",
+  "terminalConversation.starting": "Starting the agent terminal…",
+  "terminalConversation.stopped": "The agent terminal stopped.",
   "terminalConversation.queued": "Queued message",
   "terminalConversation.decisions.local": "Answer approvals and questions in the native terminal.",
   "terminalConversation.decisions.remote": "The owner answers approvals and questions in their terminal.",
