@@ -120,7 +120,6 @@ jobs:
       - run: npm ci
 
       - run: npm run docs:check
-      - run: npm run analytics:check
       - run: npm run test:scripts
       - run: npm run build
       - run: npm run test:contracts
@@ -151,6 +150,10 @@ jobs:
 
       - name: navegador dos testes de fluxo
         run: npx playwright install ${{ matrix.project }}
+
+      # The component contract check drives Chromium.
+      - run: npm run analytics:check
+        if: matrix.project == 'chromium'
 
       - run: npm run test:e2e -- --project=${{ matrix.project }}
 

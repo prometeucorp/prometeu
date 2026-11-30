@@ -47,12 +47,13 @@ pushes to `main`. The release workflow also calls it. It runs the gates of
   `npm run test:rust` and `npm run lint:rust`. These commands include the
   Linux `cfg` branches. Refer to [Linux](linux.md).
 - `web` runs the gates that use neither Rust nor a browser:
-  `npm run docs:check`, `npm run analytics:check`, `npm run test:scripts`,
-  `npm run build`, `npm run test:contracts`, `npm run build:mobile`,
-  `npm run test:release` and `npm run test:web`. These gates do not depend on
-  the host system. Thus, the job runs on Linux.
+  `npm run docs:check`, `npm run test:scripts`, `npm run build`,
+  `npm run test:contracts`, `npm run build:mobile`, `npm run test:release` and
+  `npm run test:web`. These gates do not depend on the host system. Thus, the
+  job runs on Linux.
 - `e2e` runs `npm run test:e2e` on macOS. Each Playwright project has its own
-  job, and each job installs only its browser.
+  job, and each job installs only its browser. The Chromium job also runs
+  `npm run analytics:check`, because that check uses Chromium.
 - `commits` examines each commit message of the pull request.
 
 The backend embeds the built frontend. Thus, the `macos` and `linux` jobs build
