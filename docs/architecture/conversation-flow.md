@@ -274,6 +274,13 @@ start again in a loop. The manual resume control is for a retry when the
 automatic attachment ends without a running process. It is not necessary to
 open the tab.
 
+While no process operates, the terminal area shows the state of the process:
+the start, the stop or the failure with its cause. The manual resume control is
+in that state line and in the menus. `ConversationView` owns this line, and
+`TerminalConversationView` gives the state. A new tab can attach before the
+board gives its mode. When that board comes, the view attaches again with the
+mode of the tab. `src/conversation-view.test.ts` examines the two behaviors.
+
 The native snapshot uses the restorable screen of the packaged headless
 emulator. This screen includes the normal and alternate buffers, the cursor, the
 modes and the input state that is not complete. The raw tail does not replace a

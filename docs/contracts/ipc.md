@@ -81,6 +81,12 @@ retry. It does not start an automatic retry loop. Tests in
 `src/terminal-conversation.test.ts` examine the resume, views at the same time and
 results that come after navigation or after the view is removed.
 
+The view tries a snapshot that has a failure three times. Then it keeps the
+failure. The terminal shows the start, the stop or the failure of its process,
+with the manual retry, until a process operates. The view does not show the
+failure only as a message that goes away. If it did, the person gets an empty
+terminal and cannot start it again from the same tab.
+
 A native process that the app keeps has a generation, also after it exits. If
 there is no process, there is no generation. Agent `pty` events add that
 generation as a fourth item of the tuple. `pty-closed` adds it as a third item.
@@ -108,6 +114,15 @@ When `screen` is there, `data` is empty and `queryReplies` is `host`. The
 renderer sets again the dimensions, the buffers and the modes. It fills the
 pending UTF-8 and filters live chunks by the outer sequence. It stops automatic
 replies, but it keeps keyboard, IME, paste, focus and binary input.
+
+The outer `seq` increases by one for each agent `pty` event of a generation. The
+desktop does not send the chunks that come before the publication of the tab.
+If a live chunk does not follow the last sequence of the view, later bytes
+cannot repair the screen. The view stops the output and gets a new snapshot. It
+does this a maximum of three times for each attachment. After that, it writes
+the chunks that it gets. The dock terminals do not have a sequence in their
+snapshot, and this rule does not apply to them. `src/term.test.ts` examines the
+two conditions.
 
 If the helper has a failure, the renderer does not restore the screen. It does
 not show a raw tail as a full screen. Tests in `src/term.test.ts` examine these

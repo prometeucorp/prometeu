@@ -8,9 +8,10 @@ vi.mock("./i18n", () => ({ fromBack: String }));
 vi.mock("./term", () => ({ Term: class {
   key: string | null = null;
   generation?: string;
-  constructor(_skin: unknown, private options: { snapshot: (key: string) => Promise<{ running: boolean; generation?: string }> }) { fake.terms.push(this); }
+  constructor(_skin: unknown, public options: { snapshot: (key: string) => Promise<{ running: boolean; generation?: string }>; desynced: () => boolean }) { fake.terms.push(this); }
   open = vi.fn();
-  attach = vi.fn(async (key: string) => { const snapshot = await this.options.snapshot(key); this.key = snapshot.running ? key : null; this.generation = snapshot.generation; });
+  // Like the real view, an attachment that fails leaves no process attached.
+  attach = vi.fn(async (key: string) => { this.key = null; const snapshot = await this.options.snapshot(key); this.key = snapshot.running ? key : null; this.generation = snapshot.generation; });
   detach = vi.fn(() => { this.key = null; });
   dispose = vi.fn();
   refit = vi.fn();
@@ -107,7 +108,9 @@ it("leaves a failed automatic resume stopped for an explicit retry", async () =>
     }
   });
   await view.attach("agent");
-  expect(ctx.say).toHaveBeenCalledExactlyOnceWith("resume failed", true);
+  // The failure stays in the view state for a visible retry; a message alone goes away.
+  expect(ctx.say).not.toHaveBeenCalled();
+  expect(view.state()).toEqual({ phase: "stopped", error: "resume failed" });
   expect(view.running()).toBe(false);
   expect(view.busy()).toBe(false);
   view.refresh();
@@ -248,9 +251,11 @@ it("does not reattach an earlier terminal when its resume finishes after navigat
 it("surfaces a failed resume and permits retry while disposal prevents another attachment", async () => {
   const { view, ctx } = open();
   await view.attach("agent");
+  fake.terms[0].key = null;
   fake.invoke.mockRejectedValueOnce("resume failed");
   await view.resume();
-  expect(ctx.say).toHaveBeenCalledWith("resume failed", true);
+  expect(ctx.say).not.toHaveBeenCalled();
+  expect(view.state()).toEqual({ phase: "stopped", error: "resume failed" });
   expect(view.busy()).toBe(false);
   const pending = deferred();
   fake.invoke.mockReturnValueOnce(pending.promise);
@@ -322,4 +327,47 @@ it("leaves a rejected context paste to its caller without a second error toast o
   expect(ctx.say).not.toHaveBeenCalled();
   expect(fake.invoke).not.toHaveBeenCalled();
   view.dispose();
+});
+
+it("retries a failed screen restore, then keeps the failure for a manual retry that clears it", async () => {
+  const { view, ctx } = open();
+  let failures = 1;
+  fake.invoke.mockImplementation(async command => {
+    if (command === "agent_terminal_snapshot" && failures-- > 0) throw "screen failed";
+    return command === "agent_terminal_snapshot" ? { data: [], seq: 0, running: true, generation: "process" } : undefined;
+  });
+  await view.attach("agent");
+  expect(view.state()).toEqual({ phase: "running", error: null });
+  expect(fake.terms[0].attach).toHaveBeenCalledTimes(2);
+
+  failures = Infinity;
+  const attaching = view.attach("agent");
+  expect(view.state().phase).toBe("starting");
+  await attaching;
+  expect(fake.terms[0].attach).toHaveBeenCalledTimes(5);
+  expect(view.state()).toEqual({ phase: "stopped", error: "screen failed" });
+  expect(ctx.say).not.toHaveBeenCalled();
+
+  failures = 0;
+  await view.resume();
+  expect(view.state()).toEqual({ phase: "running", error: null });
+  view.dispose();
+});
+
+it("restores the screen again after a skipped frame, but not without a limit", async () => {
+  const { view } = open();
+  await view.attach("agent");
+  const term = fake.terms[0];
+  for (let restore = 2; restore <= 4; restore++) {
+    expect(term.options.desynced()).toBe(true);
+    await vi.waitFor(() => expect(term.attach).toHaveBeenCalledTimes(restore));
+    await vi.waitFor(() => expect(view.busy()).toBe(false));
+  }
+  expect(term.options.desynced()).toBe(false);
+  expect(fake.invoke.mock.calls.every(([command]) => command === "agent_terminal_snapshot")).toBe(true);
+  // A new attachment by the person gets the full count again.
+  await view.attach("agent");
+  expect(term.options.desynced()).toBe(true);
+  view.dispose();
+  expect(term.options.desynced()).toBe(false);
 });

@@ -18,6 +18,12 @@ function resumeSession(session: string): Promise<void> {
   return pending;
 }
 
+/** Restore attempts for one attachment. A snapshot can fail while the emulator holds an
+ * incomplete escape sequence, and a skipped frame needs a new snapshot. */
+const RESTORE_ATTEMPTS = 3;
+
+export type TerminalConversationState = { phase: "starting" | "running" | "stopped"; error: string | null };
+
 /** Local native screen and input; Prometeu controls remain outside the provider's interface. */
 export class TerminalConversationView {
   private term!: Term;
@@ -31,6 +37,8 @@ export class TerminalConversationView {
   private listening: Promise<unknown> = Promise.resolve();
   private unlisten = () => {};
   private restartPending = false;
+  private failure: string | null = null;
+  private resyncs = 0;
 
   open(host: HTMLElement, ctx: Ctx, changed: () => void) {
     this.ctx = ctx;
@@ -56,6 +64,14 @@ export class TerminalConversationView {
       error: error => ctx.say(fromBack(error), true),
       selectionChanged: changed,
       exited: changed,
+      desynced: () => {
+        // A bounded count keeps a backend numbering fault from restoring the screen forever.
+        if (this.disposed || !this.key || this.resyncs >= RESTORE_ATTEMPTS) return false;
+        this.resyncs++;
+        this.restartPending = true;
+        queueMicrotask(() => this.reconcileRestart());
+        return true;
+      },
     });
     this.term.open(host, (session, data, generation) => {
       return invoke("pty_write", { session, generation, ...(typeof data === "string" ? { data } : { bytes: data }) });
@@ -73,22 +89,31 @@ export class TerminalConversationView {
     void this.listening.catch(error => ctx.say(fromBack(error), true));
   }
 
-  attach(key: string) { return this.attachScreen(key, true); }
+  attach(key: string) {
+    this.resyncs = 0;
+    return this.attachScreen(key, true);
+  }
 
+  /** The view keeps a failure for its owner to show with a retry. A message that goes away
+   * leaves an empty screen that the person cannot recover. */
   private async attachScreen(key: string, resumeStopped: boolean) {
     if (this.disposed) return;
     const version = ++this.version;
     this.key = key;
     this.restartPending = false;
+    this.failure = null;
     this.status = this.ctx.info().status;
     this.loading = true;
     this.changed();
     try {
       await this.listening;
       if (version !== this.version || this.disposed) return;
-      await this.term.attach(key, Promise.resolve());
+      await this.restore(key, version);
       if (version !== this.version || this.disposed) return;
       if (resumeStopped && !this.term.current()) await this.resumeAttachment(key, version);
+    } catch (error) {
+      if (version !== this.version || this.disposed) return;
+      this.failure = fromBack(error);
     } finally {
       if (version === this.version && !this.disposed) {
         this.loading = false;
@@ -102,6 +127,8 @@ export class TerminalConversationView {
     if (!this.key || this.loading || this.disposed) return;
     const key = this.key;
     const version = this.version;
+    this.failure = null;
+    this.resyncs = 0;
     this.loading = true;
     this.changed();
     try {
@@ -132,6 +159,7 @@ export class TerminalConversationView {
     this.loading = false;
     this.status = null;
     this.restartPending = false;
+    this.failure = null;
     this.term?.detach();
   }
 
@@ -147,6 +175,10 @@ export class TerminalConversationView {
   current() { return this.key; }
   busy() { return this.loading; }
   running() { return this.term.current() !== null; }
+  state(): TerminalConversationState {
+    if (this.loading) return { phase: "starting", error: null };
+    return this.running() ? { phase: "running", error: null } : { phase: "stopped", error: this.failure };
+  }
   focus() { this.term.focus(); }
   refit() { this.term.refit(true); }
   selection() { return this.term.selection(); }
@@ -175,17 +207,30 @@ export class TerminalConversationView {
     void this.attachScreen(this.key, false).catch(error => this.ctx.say(fromBack(error), true));
   }
 
+  private async restore(key: string, version: number) {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.term.attach(key, Promise.resolve());
+      } catch (error) {
+        if (version !== this.version || this.disposed) return;
+        if (attempt === RESTORE_ATTEMPTS) throw error;
+        await new Promise(done => setTimeout(done, 150 * attempt));
+        if (version !== this.version || this.disposed) return;
+      }
+    }
+  }
+
   private async resumeAttachment(key: string, version: number) {
     try {
       await resumeSession(key);
       if (version !== this.version || this.disposed) return;
       // A start event received during resume is covered by the fresh snapshot below.
       this.restartPending = false;
-      await this.term.attach(key, Promise.resolve());
+      await this.restore(key, version);
     } catch (error) {
       if (version !== this.version || this.disposed) return;
       this.restartPending = false;
-      this.ctx.say(fromBack(error), true);
+      this.failure = fromBack(error);
     }
   }
 }

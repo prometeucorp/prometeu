@@ -197,7 +197,7 @@ their current colors until the usual replacement.
 
 The versions of the renderer and the helper stay pinned to xterm 6.0.0. The
 desktop view draws with the WebGL addon. If WebGL is not available, it uses DOM
-rendering. No automated test examines GPU rendering. `e2e/composer.spec.ts`,
+rendering. After a lost WebGL context, each attachment tries WebGL again. No automated test examines GPU rendering. `e2e/composer.spec.ts`,
 `src/term.test.ts` and the replay and query tests of terminal-state examine
 geometry and input. Browser tests are different from conformance tests of the
 native macOS app.
@@ -221,7 +221,10 @@ session when a person opens a stopped tab. `src/terminal-conversation.test.ts`
 examines concurrent surfaces, new snapshots, no input submission, a retry with a limit
 after a failure, and expired navigation and disposal.
 `src/conversation-view.test.ts` makes sure that the manual retry is not shown
-while the tab attaches or runs. These lifecycle tests use mocked IPC. The
+while the tab attaches or runs. It also examines the state line that shows the
+start, the stop and the failure of the native process on the terminal.
+`src/term.test.ts` examines the new snapshot after a skipped output chunk and
+the return to WebGL after a lost context. These lifecycle tests use mocked IPC. The
 compatibility tests are in `crates/core/src/board.rs`,
 `crates/core/src/session/launch/tests.rs`,
 `src-tauri/src/session.rs`, and `src/backend-contract.test.ts`.
