@@ -4,6 +4,16 @@ This file tells the persons who use Prometeu about the changes in each version.
 `sh scripts/release.sh` makes each version. git-cliff makes this file from the
 commits. The release notes on GitHub for a version are its section in this file.
 
+## [0.54.2] - 2026-12-02
+
+### Fixes
+
+- **terminal:** Show a stopped or failed agent terminal with a retry instead of an empty screen
+
+### Performance
+
+- **terminal:** Make agent terminal output and reopening much faster
+
 ## [0.54.1] - 2026-11-29
 
 ### Fixes
