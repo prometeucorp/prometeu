@@ -51,8 +51,11 @@ pushes to `main`. The release workflow also calls it. It runs the gates of
   `npm run test:contracts`, `npm run build:mobile`, `npm run test:release` and
   `npm run test:web`. These gates do not depend on the host system. Thus, the
   job runs on Linux.
-- `e2e` runs `npm run test:e2e` on macOS. Each Playwright project has its own
-  job, and each job installs only its browser. The Chromium job also runs
+- `e2e` runs `npm run test:e2e` on Linux. Each Playwright project has its own
+  job, and each job installs only its browser and its system packages. The
+  tests use the web build, not the app. Thus, they do not need macOS. GitHub
+  has few macOS arm64 runners, and it cancels a job that waits too long in the
+  queue. Thus, only the `macos` job and the macOS build use these runners. The Chromium job also runs
   `npm run analytics:check`, because that check uses Chromium.
 - `commits` examines each commit message of the pull request.
 
