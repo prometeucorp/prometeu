@@ -227,6 +227,11 @@ function openNewProject(say: (text: string, bad?: boolean) => void, created: () 
   const name = input();
   name.required = true;
   name.autocomplete = "off";
+  // The name becomes the folder and the project title. macOS WebKit capitalizes the first letter of
+  // a text field when the system text settings ask for it, so keep the typed text literal.
+  name.spellcheck = false;
+  name.autocapitalize = "off";
+  name.setAttribute("autocorrect", "off");
   const destination = button(t("projects.destination"), async () => {
     try {
       const path = await open({ directory: true, title: t("projects.destination") });

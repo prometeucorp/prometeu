@@ -226,6 +226,19 @@ impl Drop for Repository {
 }
 
 #[test]
+fn create_repository_keeps_the_typed_case_of_the_name() {
+    let parent = Repository::new();
+    for name in ["lowercase", "my-App", "mIxEd Case"] {
+        let path = create_repository(&parent.0, name).unwrap();
+        assert_eq!(path.file_name().unwrap().to_str().unwrap(), name);
+        let listed = std::fs::read_dir(&parent.0)
+            .unwrap()
+            .any(|entry| entry.unwrap().file_name() == name);
+        assert!(listed, "{name} is not stored with its typed case");
+    }
+}
+
+#[test]
 fn create_repository_starts_empty_and_refuses_existing_paths_and_invalid_names() {
     let parent = Repository::new();
     let path = create_repository(&parent.0, "  New ' café project  ").unwrap();

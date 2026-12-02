@@ -75,7 +75,7 @@ test("Git projects clone in a batch, retain success and retry only failures", as
 // Protect the project-to-conversation journey and typed input across nested dialog failure/retry.
 // Rust tests cover filesystem behavior; only the browser proves focus and launcher wiring,
 // including retaining newer repository choices and the typed prompt during branch discovery.
-test("a new project preserves its name on failure and starts its first workspace without a worktree", async ({ page }) => {
+test("a new project keeps its typed name on failure and starts its first workspace without a worktree", async ({ page }) => {
   const projects = page.getByRole("dialog", { name: "Projects", exact: true });
   await projects.getByRole("button", { name: "Create new project" }).click();
   const dialog = page.getByRole("dialog", { name: "Create new project", exact: true });
@@ -87,14 +87,16 @@ test("a new project preserves its name on failure and starts its first workspace
   await name.press("Enter");
   await expect(dialog.getByRole("alert")).toContainText("already exists");
   await expect(name).toHaveValue("prometeu");
-  await name.fill("New project");
+  await expect(name).toHaveAttribute("autocapitalize", "off");
+  await expect(name).toHaveAttribute("autocorrect", "off");
+  await name.fill("my-App");
   await page.evaluate(() => localStorage.setItem("mock:directory", "/tmp/projects"));
   await dialog.getByRole("button", { name: "Parent folder" }).click();
   await name.press("Enter");
   await expect(dialog).not.toBeVisible();
   await expect(projects).not.toBeVisible();
-  await page.getByRole("button", { name: "New workspace in New project", exact: true }).click();
-  await expect(page.locator("#d-project")).toContainText("New project");
+  await page.getByRole("button", { name: "New workspace in my-App", exact: true }).click();
+  await expect(page.locator("#d-project")).toHaveText("my-App");
   await expect(page.locator("#d-wt")).toBeDisabled();
   await expect(page.locator("#d-wt")).not.toBeChecked();
   await expect(page.locator("#d-nb")).toBeDisabled();
@@ -109,14 +111,14 @@ test("a new project preserves its name on failure and starts its first workspace
   await expect(page.locator("#d-wt")).toBeChecked();
   await expect(page.locator("#d-nb")).toBeChecked();
   await page.locator("#d-nb").uncheck();
-  await selectProject("New project");
+  await selectProject("my-App");
   await expect(page.locator("#d-wt")).toBeDisabled();
   await selectProject("njord");
   await expect(page.locator("#d-wt")).toBeEnabled();
   await expect(page.locator("#d-wt")).toBeChecked();
   await expect(page.locator("#d-nb")).not.toBeChecked();
   await page.locator("#d-wt").uncheck();
-  await selectProject("New project");
+  await selectProject("my-App");
   await expect(page.locator("#d-wt")).toBeDisabled();
   await page.evaluate(() => {
     type Invoke = (command: string, args?: Record<string, unknown>, options?: unknown) => Promise<unknown>;
@@ -140,7 +142,7 @@ test("a new project preserves its name on failure and starts its first workspace
   await expect(page.locator("#d-nb")).toBeChecked();
   await expect(page.locator("#d-wt")).toBeDisabled();
   await expect(page.locator("#d-nb")).toBeDisabled();
-  await selectProject("New project");
+  await selectProject("my-App");
   await expect(page.locator("#d-wt")).toBeDisabled();
   await expect(page.locator("#d-wt")).not.toBeChecked();
   await expect(page.locator("#d-prompt")).toHaveValue("Start my new project");
