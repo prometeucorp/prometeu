@@ -230,24 +230,6 @@ pub fn axis_provenance(
         .collect()
 }
 
-impl ResolvedTools {
-    /// Plugins and standalone skills share the plugin-package pipeline, so a spawn materializes the
-    /// two resolved axes together. `None` on both preserves the CLI's own plugins; otherwise the
-    /// selected packages are the union, in plugin-then-skill order.
-    pub fn plugin_packages(&self) -> Option<Vec<String>> {
-        match (&self.plugins, &self.skills) {
-            (None, None) => None,
-            (plugins, skills) => {
-                let mut merged = plugins.clone().unwrap_or_default();
-                if let Some(skills) = skills {
-                    merged.extend(skills.iter().cloned());
-                }
-                Some(merged)
-            }
-        }
-    }
-}
-
 pub fn record_trust(
     trust: &mut Vec<ToolTrust>,
     declaration: ProjectDeclaration,

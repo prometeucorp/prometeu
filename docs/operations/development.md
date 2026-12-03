@@ -282,9 +282,9 @@ These items have no dedicated E2E gate:
 - The preferences of the preview panel.
 
 Rust or Vitest tests include the tool selection, the comparison of MCP servers,
-plugin parsing, quota groups, the defaults of Code review and silent alerts. These
+plugin parsing, quota groups and silent alerts. These
 lower-level checks do not show the secondary forms or a live CLI installation.
-The profile editor keeps its interface regression test. Layout tests use English
+Layout tests use English
 at representative viewport dimensions. The combinations of sibling tab states stay in
 `workspace_tools.rs`. One interface journey goes through the tool selectors.
 

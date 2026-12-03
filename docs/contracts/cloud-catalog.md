@@ -111,8 +111,8 @@ type Doc = {
 collections. When a previous desktop sends a PUT without the key of a collection,
 the API keeps the current collection. When a client sends `skills: []` or
 `projects: []`, the API removes the definitions of that collection. Previous
-Actions keep the current contract. They continue to have no editor in the SaaS
-and no control to share each item.
+versions can store an `actions` value. The desktop preserves that data
+when it updates the catalog.
 
 | Route | Authentication | Body and result |
 | --- | --- | --- |

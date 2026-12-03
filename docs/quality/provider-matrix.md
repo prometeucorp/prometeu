@@ -167,14 +167,14 @@ These menus open the shared controls when the person selects them:
 - The context menus of the tabs.
 - The menus in the desk header.
 
-The shared controls are actions, MCP, plugins, skills, context, dictation and
+The shared controls are MCP, plugins, skills, context, dictation and
 remote access. Quotation and manual resume are actions in the context menus. A
 collaboration notice stays on the screen while the owner must answer it.
 
 Changes to the model and the effort use the native CLI. The launch defaults stay
 available. When a person selects, drops or pastes files, Prometeu puts their
-paths directly into the native draft. It does not send Enter. Browser context,
-review notes and text previews stay staged in the tools dialog until the person
+paths directly into the native draft. It does not send Enter. Browser context
+and text previews stay staged in the tools dialog until the person
 puts them in the draft. The CLI has the only local message input that a person can edit.
 
 If an insertion is not successful, the draft of the initial tab stays. Prometeu does not
@@ -386,8 +386,7 @@ announcements, responses from earlier clients and native input that stays:
 
 For the four native providers, slash commands and permission-mode changes stay
 in the TUI. Shared transcript controls do not show provider command suggestions,
-compact and context actions, or approval actions that change to bypass. User
-Actions continue to expand first. Usual prompts keep paths, for example
+compact and context actions, or approval actions that change to bypass. Usual prompts keep paths, for example
 `/Users/file`. Claude and Codex keep individual responses for approvals and
 questions.
 
@@ -559,8 +558,7 @@ examines the filter by generation, accurate screen replay, pending UTF-8, query
 suppression, ordered text and binary input, and cleanup.
 `src/conversation-view.test.ts` examines exclusive local views, how remote
 transcripts go to the correct view and native quotations. `src/native-conversation-draft.test.ts`
-examines concurrent context retention and accurate review acknowledgment by tab
-and envelope. It also examines snapshots that come again, the cleanup after a tab
+examines concurrent context retention and draft ownership by tab. It also examines snapshots that come again, the cleanup after a tab
 closes, the format of individual image paths and document mentions.
 
 The image format obeys the source normalizer of Codex 0.169.0. Each paste has one
@@ -817,14 +815,11 @@ installations without consent, do not show missing usage.
 | optional Prometeu account in the sidebar | operates independently of the CLI | operates independently of the CLI | shared application behavior | `cloud.rs`, `e2e/cloud.spec.ts`. The app sends no transcript |
 | Git project catalog, batch clone and local registration | operates independently of the CLI. No setup | operates independently of the CLI. No setup | shared application behavior | `catalog/projects.rs`, `e2e/projects.spec.ts`, Cloud `projects_catalog_test.rb` |
 | make an empty local Git project and start its first workspace | operates independently of the CLI. No initial commit or setup | same flow | shared application behavior | `crates/git/src/tests.rs`. `e2e/projects.spec.ts` examines that the nested form input and the focus stay. Then it starts a conversation in the project folder without a worktree |
-| catalog of plugins, MCP and Actions in the account | operates independently of the CLI | operates independently of the CLI | shared application behavior | `catalog.rs`, `catalog_test.rb`. Secrets and installation stay on each Mac |
+| catalog of plugins and MCP in the account | operates independently of the CLI | operates independently of the CLI | shared application behavior | `catalog.rs`, `catalog_test.rb`. Secrets and installation stay on each Mac |
 | the plugins, MCPs and skills of the organization | explicit local installation in the hub | the same UI and installation. Current adapters | Unavailable | `catalog.rs`, `organizations_test.rb`. The optional installation form has no dedicated E2E. A personal copy is not necessary, and the installation does not activate automatically |
-| Actions form with shared components | the same UI | the same UI. The options come from the catalog | shared application behavior | `e2e/actions.spec.ts` in Chromium. Shared form focus and validation in `e2e/design-system.spec.ts` on the two engines |
-| isolated Desktop resource view and reusable components in Resources/Actions | same view and catalog rules | same view and catalog rules | same view. The current tool capabilities do not change | `src/resources/adapters.test.ts`, `e2e/settings.spec.ts`, import-boundary fixtures. The gallery runs without provider initialization |
+| isolated Desktop resource view and reusable components in Resources | same view and catalog rules | same view and catalog rules | same view. The current tool capabilities do not change | `src/resources/adapters.test.ts`, `e2e/settings.spec.ts`, import-boundary fixtures. The gallery runs without provider initialization |
 | Desktop component catalog, chat and Git extraction | same canonical chat blocks and current capabilities | same canonical chat blocks and current capabilities | same components. Requests that are not available stay not available | `src/components/catalog.test.ts`, the current Git, critical-flow and Markdown tests. Isolated chat and Git stories have no dedicated E2E scenario and use no providers |
 | the executable DS components of the company | operates independently of the provider | operates independently of the provider | shared application behavior | `e2e/design-system.spec.ts`, menu, submenu, password, focus, validation and error on the two engines |
-| Code review included, and a person can edit it | the initial profile. A person can change the model and the provider | a person can select it in the profile | Adapted (see the verification boundary) | `actions.rs`, `actions.test.ts` for defaults and removal. `e2e/actions.spec.ts` for profile edits |
-| prompt commands and tasks | the app adapts them | the app adapts them | Adapted (see the verification boundary) | `actions.test.ts`, `actions.rs`. `e2e/actions.spec.ts` continues to examine prompt edits |
 | profile for each task | instructions and permissions through flags | instructions and permissions through JSON-RPC | Adapted (see the verification boundary) | `session.rs` and `codex.rs` tests |
 | find the installation | adapted | adapted | version examined (minimum 1.2.7) | `agents.rs` |
 | accounts and global selection in the footer | adapted through `CLAUDE_CONFIG_DIR` | adapted through `CODEX_HOME` | one external agy account, explicit attachment | `accounts.rs`, `e2e/accounts.spec.ts` |
@@ -842,7 +837,7 @@ installations without consent, do not show missing usage.
 | resume a session | the transcript if it is there. If not, a new session with the same ID | the saved app-server thread. If not, a new session | the saved native conversation ID. If not, a new session | `crates/core/src/session/launch/tests.rs`: preparation and spawn failure, queue retention, publication and readiness, and permission overrides. The current `session.rs` and provider fixtures keep the launch compatibility |
 | model search and favorites | same picker, native labels | same picker. More models only when the person selects them | same picker. A different provider identity, also for IDs that overlap | `e2e/model-picker.spec.ts`, `e2e/search-picker.spec.ts`. Chromium and WebKit |
 | workspace tools with tab model and effort overrides | same selections for new and resumed tabs | same selections for new and resumed tabs | shared application behavior | `session.rs::new_and_resumed_tabs_preserve_resolved_tools_with_model_overrides` |
-| tools in tabs and actions with mixed providers | the CLI base follows the effective Claude provider and the configured home | only the hub items, also in a Claude workspace | Adapted (see the verification boundary) | `session.rs::tool_resolution_uses_the_tab_provider_and_configured_claude_home`, `e2e/tools.spec.ts` |
+| tools in tabs with mixed providers | the CLI base follows the effective Claude provider and the configured home | only the hub items, also in a Claude workspace | Adapted (see the verification boundary) | `session.rs::tool_resolution_uses_the_tab_provider_and_configured_claude_home`, `e2e/tools.spec.ts` |
 | tool reset and project trust | null restores inheritance. Decisions apply to the shown hash, and empty declarations also | same contract | Adapted (see the verification boundary) | `session.rs::tool_axis_ipc_preserves_absent_null_and_replacement`, `session.rs::project_tools_require_approval_and_invalidate_it_when_hash_changes`, `e2e/tools.spec.ts` |
 | ordered prompt, transcript and live delivery | shared portable pump and conversation mutex | same pump with JSON-RPC translation at the edge | same pump with NDJSON translation at the edge | `crates/core/src/session/pump/tests.rs`: capture order, deferred reactions, scheduling, private usage, retirement and writes with a failure. Regression tests for concurrent delivery and fast responses in `chat.rs` |
 | model selection | native through a flag | adapted in `thread/start`/`thread/resume` | native --model slug | `session.rs`, `codex.rs` |
@@ -1048,19 +1043,6 @@ control external login and account changes, and Prometeu gives no guarantee of a
 isolated profile. Prometeu keeps earlier Gemini accounts and transcripts, and
 they cannot start a different runtime accidentally. Refer to
 [ADR 0052](../decisions/0052-antigravity-runtime.md).
-
-## Local diff review notes
-
-| Behavior | Claude | Codex | Antigravity |
-| --- | --- | --- | --- |
-| Notes on lines, ranges and files, local persistence, draft batch and portable history | Shared application behavior | Shared application behavior | Shared application behavior |
-
-The [review contract](../contracts/diff-review.md) uses usual text. It adds no
-new provider capability, IPC or V1 event. `review-comments.test.ts`,
-`review-context.test.ts` and `review-store.test.ts` examine rules and
-compatibility. `e2e/git.spec.ts` and `e2e/mobile.spec.ts` examine representative
-keyboard, reload and portable history behavior. These tests do not show that a
-provider obeys each note or that the model received a queued batch.
 
 ## Cursor verification boundary
 

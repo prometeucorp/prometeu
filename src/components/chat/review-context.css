@@ -1,0 +1,5 @@
+.review-note-body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
+.review-context { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line-raised); border-radius: 6px; max-width: 100%; vertical-align: middle; }
+.review-context .ui-button { white-space: normal; text-align: left; }
+.review-detail { padding-block: 12px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.review-detail pre { white-space: pre-wrap; font-family: var(--mono); font-size: 12px; }

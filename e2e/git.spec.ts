@@ -157,6 +157,8 @@ test("Git: stale stage buttons cannot stage another repository’s files while l
 });
 
 test("Git: keyboard review preserves the stage and a new patch requires another review", { tag: "@webkit" }, async ({ page }) => {
+  const saved = JSON.stringify({ v: 1, comments: [{ body: "Keep this note." }] });
+  await page.addInitScript(value => localStorage.setItem("prometeu:review:older-workspace", value), saved);
   await open(page);
   await page.evaluate(() => {
     const w = window as any, original = w.__TAURI_INTERNALS__.invoke;
@@ -216,79 +218,8 @@ test("Git: keyboard review preserves the stage and a new patch requires another 
   await expect(page.locator("#dnext button")).toBeEnabled();
   expect(await page.evaluate(() => (window as any).gitActions)).toEqual([]);
 
-  await file.locator(".dbody").focus();
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Shift+ArrowDown");
-  await page.keyboard.press("c");
-  await page.getByRole("textbox", { name: "Review note", exact: true }).fill("Use the shared spacing tokens.");
-  await page.getByRole("textbox", { name: "Review note", exact: true }).evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(4, 10));
-  await page.evaluate(() => { (window as any).changedPatch = false; });
-  await refresh.evaluate((node: HTMLButtonElement) => {
-    const editor = document.activeElement as HTMLElement;
-    node.click(); editor.focus(); // The request completes while the person continues writing.
-  });
-  await expect(file.locator(".dbody")).not.toContainText("change after review");
-  await expect(page.getByRole("textbox", { name: "Review note", exact: true })).toHaveValue("Use the shared spacing tokens.");
-  const editor = page.getByRole("textbox", { name: "Review note", exact: true });
-  await expect(editor).toBeFocused();
-  expect(await editor.evaluate((node: HTMLTextAreaElement) => [node.selectionStart, node.selectionEnd])).toEqual([4, 10]);
-  await expect(file.locator(".drow + .review-editor")).toHaveCount(1);
-  await page.locator('#dlayout [data-layout="split"]').evaluate((node: HTMLButtonElement) => {
-    const editor = document.activeElement as HTMLElement;
-    node.click(); editor.focus();
-  });
-  await expect(editor).toBeFocused();
-  await expect(file.locator(".drow + .review-editor")).toHaveCount(1);
-  // Removing a file from the rendered snapshot must not discard unfinished writing.
-  await page.locator("#git-filter").fill("logo");
-  await expect(page.getByRole("textbox", { name: "Review note", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Review notes (1)", exact: true }).click();
-  await page.getByRole("button", { name: "Continue editing", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Review note", exact: true })).toHaveValue("Use the shared spacing tokens.");
-  await page.getByRole("textbox", { name: "Review note", exact: true }).focus();
-  await page.keyboard.press("Control+Enter");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.locator("#git-filter").fill("");
-  await expect(file.locator(".review-note")).toContainText("Use the shared spacing tokens.");
-  await open(page);
-  await group(page, "changes").locator('.git-file[data-path="src/style.css"] .git-file-name').click();
-  await expect(file.locator(".review-note")).toContainText("Use the shared spacing tokens.");
-  await page.getByRole("button", { name: "Review notes (1)", exact: true }).click();
-  const summary = page.getByRole("dialog");
-  await summary.getByRole("button", { name: "Send to agent (1)", exact: true }).click();
-  await page.getByRole("menuitem").first().click();
-  await expect(page.locator(".composer .review-context")).toHaveCount(1);
-  await expect(page.locator("#chatwrap .composer textarea")).toHaveValue("");
-  await page.evaluate(() => {
-    const w = window as any, original = w.__TAURI_INTERNALS__.invoke;
-    w.reviewSends = [];
-    w.__TAURI_INTERNALS__.invoke = (command: string, args: any, options: any) => {
-      if (command === "chat_send") w.reviewSends.push(args.text);
-      return original(command, args, options);
-    };
-  });
-  await page.getByRole("button", { name: "Remove review from draft", exact: true }).click();
-  await expect(page.locator("#chatwrap .composer .review-context")).toHaveCount(0);
-  for (let round = 0; round < 2; round++) {
-    await page.locator("#tab-diff").click();
-    await page.getByRole("button", { name: "Review notes (1)", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Send to agent (1)", exact: true }).click();
-    await page.getByRole("menuitem").first().click();
-    await expect(page.locator("#chatwrap .composer .review-context")).toHaveCount(1);
-  }
-  expect(await page.evaluate(() => (window as any).reviewSends)).toEqual([]);
-  await page.locator("#chatwrap .composer textarea").fill("Address these notes.");
-  await page.locator("#chatwrap .composer .send").click();
-  const sent = await page.evaluate(() => (window as any).reviewSends as string[]);
-  expect(sent).toHaveLength(1);
-  expect(sent[0]).toMatch(/^<prometeu-review v="1">/);
-  expect(sent[0]).toContain("Use the shared spacing tokens.");
-  expect(sent[0]).toMatch(/Address these notes\.$/);
-  await expect(page.locator("#chatwrap .turn.user .review-context").last()).toBeVisible();
-  // Inspect replay after streaming finishes moving the transcript.
-  await expect(page.locator("#chatwrap .composer .stop")).toBeHidden();
-  await page.locator("#chatwrap .turn.user .review-context").last().getByRole("button").click();
-  await expect(page.getByRole("dialog")).toContainText("Use the shared spacing tokens.");
+  await expect(file.getByRole("button", { name: "Add review note" })).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("prometeu:review:older-workspace"))).toBe(saved);
 });
 
 test("Git: unified and side-by-side diffs preserve line numbers, review and keyboard collapse", { tag: "@webkit" }, async ({ page }) => {
@@ -325,31 +256,6 @@ test("Git: unified and side-by-side diffs preserve line numbers, review and keyb
   await page.locator("#dseen").click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator('#dlist .dfile[data-key$="public/logo.png"] .dbody')).toBeHidden();
-  await toggle.click();
-
-  await page.locator('#dlayout [data-layout="split"]').click();
-  const oldLine = file.locator('.dno.before[data-review-index]').first();
-  await oldLine.hover();
-  await oldLine.getByRole("button", { name: "Add review note", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Review note", exact: true })).toBeFocused();
-  await page.getByRole("textbox", { name: "Review note", exact: true }).fill("Keep the original behavior.");
-  await page.getByRole("button", { name: "Save note", exact: true }).click();
-  await expect(file.locator(".review-note")).toContainText("Keep the original behavior.");
-  const saved = await page.evaluate(() => {
-    const key = Object.keys(localStorage).find(key => key.startsWith("prometeu:review:"))!;
-    return JSON.parse(localStorage.getItem(key)!).comments[0];
-  });
-  expect(saved.anchor.side).toBe("before");
-  expect(saved.anchor.old).not.toBeNull();
-  expect(saved.anchor.new).toBeNull();
-  await file.getByRole("button", { name: "Note on file", exact: true }).click();
-  await page.getByRole("textbox", { name: "Review note", exact: true }).fill("Document the change.");
-  await page.keyboard.press("Escape");
-  await expect(file.locator(".review-note")).toHaveCount(1);
-  await file.getByRole("button", { name: "Resolve", exact: true }).click();
-  await expect(file.locator(".review-state")).toHaveText("Resolved");
-  await file.getByRole("button", { name: "Reopen", exact: true }).click();
-  await expect(file.locator(".review-state")).toHaveText("Draft");
 });
 
 test("Git: filtering preserves focus, staging preserves scope and drafts stay in the selected repository", async ({ page }) => {

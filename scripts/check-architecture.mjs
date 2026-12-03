@@ -26,10 +26,6 @@ for (const root of ["src", "relay/src", "packages/design-system/src", "packages/
   for (const file of files) sources.set(`${root}/${file}`, await readFile(`${root}/${file}`, "utf8"));
 }
 const failures = checkDependencies(sources);
-const actionSettings = await readFile("src/action-settings.ts", "utf8");
-if (!actionSettings.includes('from "./ui"') || /createElement\(["'](?:select|input|textarea)["']\)/.test(actionSettings)) {
-  failures.push("src/action-settings.ts: reutilize os controles de src/ui.ts");
-}
 for (const file of presentation) {
   const source = await readFile(file, "utf8");
   for (const pattern of forbidden) {

@@ -15,7 +15,6 @@ pub struct GitStatus {
     pub repo: usize,
     pub name: String,
     pub branch: Option<String>,
-    pub base: String,
     pub upstream: Option<String>,
     pub remotes: Vec<String>,
     pub ahead: u32,
@@ -34,7 +33,6 @@ pub struct GitStatus {
 pub enum DiffScope {
     Staged,
     Changes,
-    Compare,
     Commit,
 }
 

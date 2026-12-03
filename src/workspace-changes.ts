@@ -1,6 +1,4 @@
 import { track } from "./analytics";
-import { workspaceReview } from "./workspace-review";
-import type { ReviewDraft } from "./review-comments";
 import { gitGroup } from "./components/git/group";
 import { iconButton as componentIconButton } from "./components/icon-button";
 import { gitFileRow } from "./components/git/file-row";
@@ -16,7 +14,7 @@ import { changesMenu, type Availability, type Refusal } from "./changes-menu";
 import type * as fileMenu from "./file-menu";
 import type { GitAction, GitConflict, GitDiff, GitFile, GitStatus, RepoDiff, Workspace } from "./types";
 
-type Mode = "changes" | "staged" | "branches" | "history" | "compare" | "conflict";
+type Mode = "changes" | "staged" | "branches" | "history" | "conflict";
 type Selection = { path: string; scope: "staged" | "changes" | "conflict" };
 type View = { repo: number; mode: Mode; selection: Selection | null; reference: string; filter: string; layout: "unified" | "split"; collapsed: Set<string>; messages: Map<number, string>; remotes: Map<number, string>; conflicts: Map<string, { source: GitConflict; text: string }> };
 type Context = {
@@ -30,7 +28,6 @@ type Context = {
   /// What a file of this repository offers beyond the panel: the conversation and its path, the
   /// same way the Files tree resolves them.
   fileHost: (repo: string) => fileMenu.Context;
-  sendReview: (at: HTMLElement, draft: ReviewDraft, close: () => void) => void;
 };
 let context: Context;
 const views = new Map<string, View>();
@@ -39,24 +36,11 @@ let busy = false, ticket = 0, sidebarSignature = "", editorSignature = "";
 /// Remember a requested file scroll only for explicit navigation. Board redraws must preserve the reader's current position.
 let pendingFocus = "";
 let review: RepoDiff[] = [];
-let reviewNotes: ReturnType<typeof workspaceReview>;
-let pendingNote = "";
 
 export function init(ctx: Context) {
   context = ctx;
   $("diffview").dataset.trackArea = "git";
   $("difflist").dataset.trackArea = "git";
-  reviewNotes = workspaceReview({ workspace: ctx.workspace, say: ctx.say, send: ctx.sendReview,
-    changed: () => { sidebarSignature = ""; diff.invalidate(); drawSidebar(); if (!$("diffview").hidden) void drawEditor(); },
-    jump: (anchor, note) => {
-      const ws = context.workspace(); if (!ws) return;
-      const repo = ws.repos.findIndex(r => r.name === anchor.repo); if (repo < 0) return;
-      state().repo = repo; show(anchor.scope); state().reference = anchor.reference;
-      pendingFocus = anchor.path; pendingNote = note; void drawEditor();
-    },
-  });
-  const notes = uiButton(t("review.title", { n: 0 }), () => void reviewNotes.open(), "ghost", "review.title");
-  notes.id = "dreview"; $("dnext").after(notes);
   $("dlayout").setAttribute("aria-label", t("diff.layout"));
   for (const layout of ["unified", "split"] as const) {
     const control = uiButton(t(`diff.${layout}`), () => { state().layout = layout; void drawEditor(); }, "ghost");
@@ -97,17 +81,13 @@ function clearEditor() {
   $("dlist").replaceChildren(h("div", "none", t("git.loading")));
 }
 
-export function leave() { reviewNotes?.leave(); }
-
 export function enter() {
-  reviewNotes?.leave();
   sidebarSignature = ""; clearEditor();
   $("difflist").replaceChildren();
   if (context.workspace() && !context.workspace()!.remote) drawSidebar();
 }
 
 export function forget(alive: Set<string>) {
-  reviewNotes?.forget(alive);
   for (const map of [views, data]) for (const id of map.keys()) if (!alive.has(id)) map.delete(id);
 }
 
@@ -147,9 +127,7 @@ export function show(mode?: Mode) {
     view.filter = "";
   }
   clearEditor();
-  if (mode === "compare") state().reference = current()?.base ?? "";
   if (state().mode !== "branches") track({ name: "diff_viewed" });
-  if (mode === "compare") track({ name: "git_comparison_opened" });
   context.show(); drawSidebar(); void drawEditor();
 }
 
@@ -185,8 +163,6 @@ function selectFile(file: GitFile, scope: Selection["scope"]) {
 function drawSidebar() {
   const ws = context.workspace(); if (!ws || ws.remote) return;
   const view = state(), repo = current();
-  $("dreview").textContent = t("review.title", { n: reviewNotes.count(ws.id) });
-  $("dreview").hidden = !!ws.cleaned || !!ws.remote;
   for (const row of $("difflist").querySelectorAll<HTMLElement>(".git-file")) {
     const selected = row.dataset.path === view.selection?.path && row.closest<HTMLElement>(".git-group")?.dataset.scope === view.selection?.scope;
     row.classList.toggle("selected", selected);
@@ -279,7 +255,7 @@ function drawSidebar() {
   upstream.title = t("git.destination", { name: destination }); list.append(upstream);
   const nav = h("div", "git-nav");
   nav.setAttribute("aria-label", t("git.scope"));
-  for (const mode of ["changes", "staged", "history", "compare"] as const) {
+  for (const mode of ["changes", "staged", "history"] as const) {
     const item = button(t(`git.tab.${mode}`), () => show(mode), false, "ghost", `git.tab.${mode}`);
     item.dataset.mode = mode; item.setAttribute("aria-current", String(mode === activeMode));
     if (mode === "changes" || mode === "staged") item.append(h("span", "git-count", String(repo[mode].length)));
@@ -289,7 +265,7 @@ function drawSidebar() {
   const local = activeMode === "changes" || activeMode === "staged";
   if (activeMode === "history") {
     list.append(h("div", "git-history-list", t("git.loading")));
-  } else if (local || activeMode === "compare") {
+  } else if (local) {
     const search = uiInput(view.filter, false, "git.filter"); search.type = "search"; search.id = "git-filter";
     search.placeholder = t("git.filter"); search.setAttribute("aria-label", t("git.filter"));
     search.oninput = () => { view.filter = search.value; drawSidebar(); void drawEditor(); };
@@ -299,7 +275,6 @@ function drawSidebar() {
     }, undefined, "git.filter.clear");
     clear.hidden = !view.filter; filter.append(clear); list.append(filter);
   }
-  if (activeMode === "compare") list.append(h("div", "git-comparison-files"));
   const scopes: Selection["scope"][] = local ? ["conflict", activeMode === "staged" ? "staged" : "changes"] : [];
   for (const scope of scopes) {
     const group = scope === "conflict" ? repo.conflicts : repo[scope];
@@ -341,8 +316,6 @@ function drawSidebar() {
           run: () => void act(scope === "staged" ? "unstage" : "stage", [file.path]),
         } : undefined,
       });
-      const notes = reviewNotes.count(ws.id, repo.name, file.path);
-      if (notes && scope !== "conflict") row.append(h("span", "review-count", String(notes)));
       body.append(row);
     }
     if (!visible.length) body.append(h("div", "git-hint", t(group.length ? "git.filter.empty" : "git.empty")));
@@ -436,31 +409,11 @@ function renderReview(ws: Workspace, repo: GitStatus, result: GitDiff, caption: 
   review = [{ name: repo.name, base: view.reference, ahead: 0, unpushed: repo.ahead, dirty: 0, files: result.files }];
   const filtered = review.map(repo => ({ ...repo, files: repo.files.filter(file => file.path.toLowerCase().includes(view.filter.toLowerCase())) }));
   const focus = pendingFocus; pendingFocus = "";
-  const focusNote = pendingNote; pendingNote = "";
-  const scope = view.mode === "changes" || view.mode === "staged" || view.mode === "compare" ? view.mode : null;
-  const notes = scope ? reviewNotes.snapshot(ws, repo.name, scope, scope === "compare" ? view.reference || repo.base : "", result.files) : undefined;
   diff.render(target, {
     id: ws.id, repos: filtered, layout: view.layout, focus: focus ? diff.key(repo.name, focus) : undefined,
     empty: result.files.length && view.filter ? t("git.filter.empty") : empty,
-    onSeen: syncReview, onOpen: context.openFile, review: notes, focusNote,
+    onSeen: syncReview, onOpen: context.openFile,
   });
-  if (view.mode === "compare") {
-    const files = $("difflist").querySelector<HTMLElement>(".git-comparison-files");
-    if (files) {
-      const previous = files.querySelector<HTMLElement>(":focus")?.dataset.path;
-      files.replaceChildren(...filtered[0].files.map(file => {
-        const pick = button(file.path, () => {
-          pendingFocus = file.path; void drawEditor();
-        }, false, "git-file-name", "git.comparison.file");
-        pick.dataset.path = file.path; pick.title = file.path;
-        const notes = reviewNotes.count(ws.id, repo.name, file.path);
-        if (notes) pick.append(h("span", "review-count", String(notes)));
-        return pick;
-      }));
-      if (previous) files.querySelector<HTMLElement>(`[data-path="${CSS.escape(previous)}"]`)?.focus({ preventScroll: true });
-      if (!files.children.length) files.append(h("p", "git-hint", t(result.files.length ? "git.filter.empty" : "git.empty")));
-    }
-  }
   syncReview();
   for (const id of ["dseen", "dfold", "dlayout", "dprogress", "dnext"]) $(id).hidden = !result.files.length;
 }
@@ -468,7 +421,6 @@ function renderReview(ws: Workspace, repo: GitStatus, result: GitDiff, caption: 
 async function drawEditor() {
   const ws = context.workspace(), repo = current(); if (!ws || ws.remote || $("diffview").hidden) return;
   const view = state(), mode = view.mode;
-  if (mode === "compare" && document.activeElement?.classList.contains("git-base")) return;
   const mine = ++ticket;
   const selectedRepo = view.repo;
   const valid = () => mine === ticket && context.workspace()?.id === ws.id && state().repo === selectedRepo && !$("diffview").hidden;
@@ -524,25 +476,11 @@ async function drawEditor() {
       if (!history.length) box.append(h("div", "none", t("git.history.empty")));
       if (focused) box.querySelector<HTMLElement>(`[data-oid="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
       if (!history.length) { heading(t("git.history")); host.replaceChildren(h("div", "none", t("git.history.empty"))); return; }
-    }
-    if (mode === "compare" || mode === "history") {
-      heading(mode === "compare" ? t("git.compare") : t("git.saved"), true);
-      if (mode === "compare") {
-        const base = uiInput(view.reference || repo.base, false, "git.comparison.reference"); base.classList.add("git-base"); base.setAttribute("aria-label", t("git.base"));
-        const apply = () => {
-          view.reference = base.value; base.blur(); editorSignature = "";
-          void drawEditor().then(() => {
-            if (context.workspace()?.id === ws.id && state().repo === args.repo && state().mode === "compare" && !$("diffview").hidden) $("dcrumb").querySelector<HTMLElement>(".git-base")?.focus();
-          });
-        };
-        base.onkeydown = e => { if (e.key === "Enter") apply(); };
-        $("dcrumb").append(base, button(t("git.tab.compare"), apply, undefined, undefined, "git.tab.compare"));
-      }
-      if (!repo.has_head) { host.replaceChildren(h("div", "none", t("git.history.empty"))); return; }
-      const result = await invoke("workspace_git_diff", { ...args, scope: mode === "compare" ? "compare" : "commit", path: null, reference: view.reference || null }); if (!valid()) return;
-      const caption = mode === "compare" ? t("git.compare.scope", { base: view.reference || repo.base }) : `${t("git.saved")} · ${result.head.slice(0, 7)}`;
+      heading(t("git.saved"), true);
+      const result = await invoke("workspace_git_diff", { ...args, scope: "commit", path: null, reference: view.reference || null }); if (!valid()) return;
+      const caption = `${t("git.saved")} · ${result.head.slice(0, 7)}`;
       $("dcrumb").title = caption;
-      renderReview(ws, repo, result, caption, t("git.compare.empty")); return;
+      renderReview(ws, repo, result, caption, t("git.empty")); return;
     }
     if (mode === "conflict" && view.selection?.scope === "conflict") {
       const selected = view.selection;
@@ -591,7 +529,7 @@ async function drawEditor() {
     if (!valid()) return;
     editorSignature = ""; review = [];
     for (const id of ["dseen", "dfold", "dlayout", "dprogress", "dnext"]) $(id).hidden = true;
-    if (mode !== "compare") heading(t(mode === "conflict" ? "git.conflicts" : "git.changes"));
+    heading(t(mode === "conflict" ? "git.conflicts" : "git.changes"));
     host.replaceChildren(h("div", "git-error", fromBack(error)));
     if (mode === "conflict" && view.selection) {
       const path = view.selection.path;

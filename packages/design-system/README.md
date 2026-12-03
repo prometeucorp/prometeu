@@ -239,7 +239,7 @@ Import the package into the Cloud again, and commit the manifest in the same
 change. A rollback moves the package, the adapter and the assets back together.
 No product downloads new versions from the network at runtime.
 
-Checks: `e2e/design-system.spec.ts` and `e2e/actions.spec.ts` in the desktop
+Checks: `e2e/design-system.spec.ts` in the desktop
 repository. `test/helpers/design_system_components_test.rb`,
 `test/design_system_test.rb` and `test/browser/accounts.spec.js` in the Cloud.
 

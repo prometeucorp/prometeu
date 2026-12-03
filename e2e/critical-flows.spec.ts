@@ -762,7 +762,7 @@ test("the Changes view does not mount offscreen diffs", async ({ page }) => {
         patch: patch(60),
       }));
     internals.invoke = async function (command, args, options) {
-      if (command === "workspace_git_diff" && args?.scope === "compare") {
+      if (command === "workspace_git_diff" && args?.scope === "changes") {
         return { base: "base", head: "head", files: [...files("one", 60), ...files("two", 50)] };
       }
       return original.call(this, command, args, options);
@@ -770,11 +770,10 @@ test("the Changes view does not mount offscreen diffs", async ({ page }) => {
   });
 
   await openWorkspace(page, "Hiring through the portal");
-  // Refresh the diff while its view is open without requiring another agent mutation.
   await page.locator("#tab-diff").click();
   await expect(page.locator(".git-repository")).toBeVisible();
 
-  await page.locator("#review").click();
+  await page.locator('.git-nav [data-mode="changes"]').click();
   const dlist = page.locator("#dlist .git-review-list");
   await expect(dlist.locator(".dfile")).toHaveCount(110);
   // All 110 headers exist, while only visible portions of 6,600 diff lines mount.

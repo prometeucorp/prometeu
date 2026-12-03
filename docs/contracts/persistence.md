@@ -234,15 +234,17 @@ rows. They come back from the Cloud feed. Refer to
 ## Settings navigation preference
 
 `prometeu:configuracoes` stays a local string in the localStorage of the desktop
-webview. New selections write `geral`, `agentes`, `recursos`, `acoes` or
-`trabalho`. When the app reads a historical page value, it selects the new
+webview. New selections write `geral`, `agentes`, `recursos`, `projects`,
+`analytics` or `trabalho`. When the app reads a historical page value, it selects the new
 group for that value:
 
 - `contas` and `padroes` open Agents.
 - `notifications` and `app` open General.
 - `ferramentas`, `plugins` and `skills` open Resources with the applicable
   filter.
-- `projects`, `time` and `integracoes` open Work and team.
+- `projects` opens Projects.
+- `time` and `integracoes` open Work and team.
+- `acoes` opens General.
 - Unknown values open General.
 
 The read does not write the saved value or a related preference again. No
@@ -369,8 +371,7 @@ cannot start a new workspace until the person corrects it. The app does not
 write its saved preference and the current conversations again. Catalogs and
 their freshness state are only in memory, and an account change makes them not
 valid. Tests: `src/model-choice.test.ts`, `src/agents.test.ts` and
-`e2e/model-picker.spec.ts`, with the compatibility of action profiles in
-`e2e/actions.spec.ts`.
+`e2e/model-picker.spec.ts`.
 
 ## Board
 
@@ -379,7 +380,7 @@ valid. Tests: `src/model-choice.test.ts`, `src/agents.test.ts` and
 selected when the app made that conversation. The two fields have the default
 `chat`, and the app does not write that value when it saves. Thus, a previous tab
 stays in chat when the global default changes. Resume puts back the saved mode
-of the tab, also for reusable actions. A change of the model or of the global
+of the tab. A change of the model or of the global
 preference does not change a current transcript. `Launch.conversation_mode` is
 optional. If it is missing, the launch uses the board preference, but only when
 the app makes the conversation. An explicit `chat` replaces a terminal
@@ -409,10 +410,16 @@ that name on its members. The sidebar shows folders first, in alphabetical
 sequence, and then the projects without a folder. A drag changes the sequence
 only in one folder or among the projects without a folder.
 
-`Tab.task` stores the resolved configuration and the cursors of the tasks. When
-those fields are missing, previous sessions continue to operate. The catalog
-receives Code review one time only, and `actions.defaults_initialized` records
-this. Refer to [actions](actions.md). `Workspace` contains the repositories, the
+Earlier versions stored custom prompt and agent commands in `Board.actions`.
+The desktop preserves this field when it saves the board. To recover commands
+and profiles, read the `actions` object from a copy of `<root>/board.json`. Existing
+task conversations keep their launch settings in `Tab.task`.
+
+Earlier versions stored review notes in desktop webview localStorage. Read the
+JSON under `prometeu:review:<workspace>` to recover saved notes. Previously sent
+notes remain in conversation history.
+
+`Workspace` contains the repositories, the
 branch, the worktree, the agent configuration, the MCP/plugins/skills selection,
 the sharing and the tabs.
 

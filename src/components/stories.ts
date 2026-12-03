@@ -1,7 +1,4 @@
 import { reviewContextChip } from "./chat/review-context";
-import { reviewNote, reviewEditor } from "./git/review-note";
-import { reviewSummary } from "./git/review-summary";
-import { anchorSelection, type ReviewNote } from "../review-comments";
 import * as ui from "./primitives";
 import { icon, iconNames, fileIcon, brand, avatar, avatars } from "./icons";
 import { iconButton } from "./icon-button";
@@ -36,10 +33,6 @@ const tool = (state: string): ToolBlock => ({
   json: "", result: state === "running" ? null : state === "error" ? "Process exited with code 1\nExpected a valid result" : "All checks passed",
   error: state === "error", done: state !== "running", background: state === "background",
 });
-
-const reviewSample = (): ReviewNote => ({ id: "example-note", revision: 1,
-  anchor: anchorSelection("example", "src/example.ts", "changes", "@@ -1 +1 @@\n-before\n+after", 2, 2),
-  body: "Use the configured value and preserve the current behavior.", state: "draft", sent: null, created: 1, updated: 1 });
 
 export const stories: Record<string, Factory> = {
   "usage-history"(state) {
@@ -83,28 +76,8 @@ export const stories: Record<string, Factory> = {
     }, "ghost");
     return { ...wrap(trigger), destroy: () => { if (panel?.isConnected) menu.close(); } };
   },
-  "review-note"(state, report) {
-    const note = reviewSample();
-    if (state === "editor") return wrap(reviewEditor(note.anchor, note.body, report, () => report("cancel")).root);
-    if (state === "resolved") note.state = "resolved";
-    return wrap(reviewNote({ note, placement: { kind: state === "detached" ? "detached" : "attached", anchor: note.anchor }, changedSinceSent: state === "changed" }, {
-      edit: () => report("edit"), remove: () => report("remove"), state: (_note, value) => report(value),
-    }));
-  },
   "review-context"() {
-    return wrap(reviewContextChip({ batch: "example-batch", comments: [{ n: 1, repo: "example", file: "src/example.ts", in: "worktree", old: null, new: [1, 1], hunk: "@@ -1 +1 @@", excerpt: ["+after"], body: reviewSample().body }] }));
-  },
-  "review-summary"(state, report) {
-    let summary: ReturnType<typeof reviewSummary> | undefined;
-    const root = h("div", "");
-    root.append(ui.button(t("review.title", { n: state === "empty" ? 0 : 1 }), () => {
-      const note = reviewSample();
-      summary = reviewSummary({ entries: state === "empty" ? [] : [{ note, placement: { kind: "attached", anchor: note.anchor }, changedSinceSent: false }], blocked: false,
-        drafts: [], resume: () => report("resume"), validate: () => null, send: (_at, notes, close) => { report(String(notes.length)); close(); }, resolveChanged: () => report("resolve"),
-        edit: () => report("edit"), remove: () => report("remove"), state: (_note, value) => report(value), closed: () => { summary = undefined; },
-      });
-    }, "ghost"));
-    return { root, destroy: () => summary?.close() };
+    return wrap(reviewContextChip({ batch: "example-batch", comments: [{ n: 1, repo: "example", file: "src/example.ts", in: "worktree", old: null, new: [1, 1], hunk: "@@ -1 +1 @@", excerpt: ["+after"], body: "Use the configured value." }] }));
   },
   button(state, report) {
     return wrap(...(["pri", "outline", "ghost", "danger"] as const).map(variant => {
@@ -119,7 +92,7 @@ export const stories: Record<string, Factory> = {
     password.control.disabled = state === "disabled";
     password.root.querySelector("button")!.disabled = state === "disabled";
     const instructions = ui.input("Example instructions", true); instructions.disabled = state === "disabled";
-    return wrap(ui.field(t("actions.name"), input, state === "error" ? t("ui.errorExample") : ""),
+    return wrap(ui.field(t("projects.name"), input, state === "error" ? t("ui.errorExample") : ""),
       ui.field(t("actions.instructions"), instructions), password.root);
   },
   choices(state) {
@@ -142,12 +115,12 @@ export const stories: Record<string, Factory> = {
   },
   dialog(state, report) {
     const open = ui.button(t("actions.edit"), () => {
-      const dialog = ui.formDialog({ title: t("actions.profileEditor"), save: t("actions.save"), cancel: t("actions.cancel"),
+      const dialog = ui.formDialog({ title: t("projects.title"), save: t("actions.save"), cancel: t("actions.cancel"),
         error: String, submit: async () => {
           if (state === "error") throw new Error(t("ui.errorExample")); report("save");
         },
       });
-      const name = ui.input("Example"); name.required = true; dialog.body.append(ui.field(t("actions.name"), name)); dialog.open();
+      const name = ui.input("Example"); name.required = true; dialog.body.append(ui.field(t("projects.name"), name)); dialog.open();
     });
     const confirm = ui.button(t("actions.remove"), () => {
       void ui.confirmDialog({ title: t("actions.remove"), message: t("ui.errorExample"), accept: t("actions.remove"), cancel: t("actions.cancel") })
@@ -200,7 +173,7 @@ export const stories: Record<string, Factory> = {
     { send: () => report("send"), edit: () => report("edit"), discard: () => report("discard") })),
   composer(state, report) {
     const view = composer({ send: () => report(view.area.value), stop: () => report("stop"), addFile: () => report("addFile"),
-      voice: () => report("voice"), quote: () => report("quote"), actions: () => report("actions"), voiceAvailable: true });
+      voice: () => report("voice"), quote: () => report("quote"), voiceAvailable: true });
     view.area.placeholder = t("chat.placeholder"); view.area.setAttribute("aria-label", view.area.placeholder);
     view.addFile.hidden = false;
     view.stop.hidden = state !== "busy"; view.root.classList.toggle("busy", state === "busy");
@@ -254,15 +227,9 @@ export const stories: Record<string, Factory> = {
         path: "src/example.ts", added: 1, removed: 1, new_file: false, deleted: false, dirty: true,
         patch: state === "binary" ? "" : "@@ -1,2 +1,2 @@\n-const value = 1;\n+const value = 2;\n export { value };",
       }] }];
-      const notes: ReviewNote[] = [];
-      const paint = () => { reader.invalidate(); reader.render(host, { id: `story-${i}`, repos: state === "empty" ? [] : repos, layout: state === "split" ? "split" : "unified",
+      reader.render(host, { id: `story-${i}`, repos: state === "empty" ? [] : repos, layout: state === "split" ? "split" : "unified",
         empty: t("diff.clean"), onSeen: () => report("review"), onOpen: (_repo, path) => report(path),
-        review: state === "review" ? { scope: "changes", reference: "", drafts: [], draftChanged: () => {}, entries: notes.map(note => ({ note, placement: { kind: "attached", anchor: note.anchor }, changedSinceSent: false })),
-          add: (anchor, body) => { notes.push({ ...reviewSample(), id: String(notes.length), anchor, body }); paint(); }, closed: paint,
-          edit: () => report("edit"), remove: note => { notes.splice(notes.indexOf(note), 1); paint(); },
-          state: (note, value) => { note.state = value; paint(); },
-        } : undefined,
-      }); }; paint();
+      });
     }
     return { root, destroy: () => readers.forEach(reader => reader.destroy()) };
   },

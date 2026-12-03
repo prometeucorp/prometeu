@@ -83,14 +83,13 @@ does not make a general screen schema.
 
 `src/components/compositions.ts` contains section headers, toolbars,
 item rows, overflow controls and list feedback that more than one screen can
-use. Resources and Actions use these compositions. The compositions accept translated strings, typed icons,
+use. The Resources pages use these compositions. The compositions accept translated strings, typed icons,
 presentation slots and callbacks. They do not have feature imports,
 subscriptions or application effects. The construction returns new DOM. The
 hosts control the replacement, the menu cleanup and the continuity of the
 focus. `overflowAction` uses stable keys and disables menus that are busy or
 fully unavailable. `listState` uses a discriminated union, thus only errors
-have retries. Actions keeps its current editor and storage integration. The
-isolated component gallery does not start that integration.
+have retries.
 
 ## Chat and Git components
 
@@ -194,8 +193,7 @@ surfaces, small radii and compact controls.
 
 The previous button rules in `src/ui.css` do not apply to `.ui-button`. Shared
 buttons keep the distances, the colors and the focus behavior of the package. A
-screen can continue to have its own composition styles. When Actions adds its
-local classes, it keeps the shared class. The shared package adds the read-only
+screen can continue to have its own composition styles. The shared package adds the read-only
 `iconNames` catalog export. No current package API or Cloud consumer changes.
 
 ## Compatibility and proof
@@ -228,7 +226,7 @@ This keeps the group rules and the link rules of the catalog.
 - `e2e/settings.spec.ts` prevents regressions in these items in Chromium and
   WebKit:
   - The keyboard focus of shared rows and menus, and the narrow geometry, in
-    an isolated composition and in the Actions consumer.
+    an isolated composition.
   - The focus through snapshots.
   - The interaction with the isolated gallery and the narrow layout.
 - `e2e/mcp.spec.ts` and `e2e/cloud.spec.ts` keep the coverage of the desktop

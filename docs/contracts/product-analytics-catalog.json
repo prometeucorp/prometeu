@@ -63,166 +63,9 @@
       ]
     },
     {
-      "target": "action.select",
-      "sources": [
-        "src/chat.ts"
-      ]
-    },
-    {
-      "target": "actions.commandName",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.delivery_template",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.description",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.edit",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.editor",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.effort",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.inherit",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.instructions",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.kind",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
       "target": "actions.model",
       "sources": [
-        "src/action-settings.ts",
         "src/launcher.ts"
-      ]
-    },
-    {
-      "target": "actions.more",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.name",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.newCommand",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.newProfile",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.permission",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.pr_settings",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.prAction",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.profile",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.profile.remove",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.remove",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.scope",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.skills",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.text",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.title",
-      "sources": [
-        "src/components/chat/composer.ts"
-      ]
-    },
-    {
-      "target": "actions.tool.select",
-      "sources": [
-        "src/action-settings.ts"
-      ]
-    },
-    {
-      "target": "actions.tools",
-      "sources": [
-        "src/action-settings.ts"
       ]
     },
     {
@@ -481,12 +324,6 @@
       ]
     },
     {
-      "target": "chat.review_context.remove",
-      "sources": [
-        "src/components/chat/review-context.ts"
-      ]
-    },
-    {
       "target": "chat.send",
       "sources": [
         "src/chat.ts",
@@ -495,12 +332,6 @@
     },
     {
       "target": "chat.stop",
-      "sources": [
-        "src/components/chat/composer.ts"
-      ]
-    },
-    {
-      "target": "chat.task.watch",
       "sources": [
         "src/components/chat/composer.ts"
       ]
@@ -976,18 +807,6 @@
       ]
     },
     {
-      "target": "git.comparison.file",
-      "sources": [
-        "src/workspace-changes.ts"
-      ]
-    },
-    {
-      "target": "git.comparison.reference",
-      "sources": [
-        "src/workspace-changes.ts"
-      ]
-    },
-    {
       "target": "git.conflict.manual",
       "sources": [
         "src/workspace-changes.ts"
@@ -1184,12 +1003,6 @@
     },
     {
       "target": "git.stageAll",
-      "sources": [
-        "src/workspace-changes.ts"
-      ]
-    },
-    {
-      "target": "git.tab.compare",
       "sources": [
         "src/workspace-changes.ts"
       ]
@@ -2758,136 +2571,9 @@
       ]
     },
     {
-      "target": "review.cancel",
-      "sources": [
-        "src/components/git/review-note.ts"
-      ]
-    },
-    {
       "target": "review.chip",
       "sources": [
         "src/components/chat/review-context.ts"
-      ]
-    },
-    {
-      "target": "review.continue",
-      "sources": [
-        "src/components/git/review-summary.ts"
-      ]
-    },
-    {
-      "target": "review.conversation.select",
-      "sources": [
-        "src/workspace.ts"
-      ]
-    },
-    {
-      "target": "review.delete",
-      "sources": [
-        "src/components/git/review-note.ts"
-      ]
-    },
-    {
-      "target": "review.edit",
-      "sources": [
-        "src/components/git/review-note.ts",
-        "src/workspace-review.ts"
-      ]
-    },
-    {
-      "target": "review.file",
-      "sources": [
-        "src/components/git/diff-review.ts"
-      ]
-    },
-    {
-      "target": "review.include",
-      "sources": [
-        "src/components/git/review-summary.ts"
-      ]
-    },
-    {
-      "target": "review.jump",
-      "sources": [
-        "src/components/git/review-note.ts"
-      ]
-    },
-    {
-      "target": "review.line.select",
-      "sources": [
-        "src/components/git/diff-review.ts"
-      ]
-    },
-    {
-      "target": "review.newConversation",
-      "sources": [
-        "src/workspace.ts"
-      ]
-    },
-    {
-      "target": "review.note",
-      "sources": [
-        "src/workspace-review.ts"
-      ]
-    },
-    {
-      "target": "review.note.input",
-      "sources": [
-        "src/components/git/review-note.ts"
-      ]
-    },
-    {
-      "target": "review.note.select",
-      "sources": [
-        "src/components/git/review-summary.ts"
-      ]
-    },
-    {
-      "target": "review.notes.send",
-      "sources": [
-        "src/components/git/review-summary.ts"
-      ]
-    },
-    {
-      "target": "review.open",
-      "sources": [
-        "index.html"
-      ]
-    },
-    {
-      "target": "review.reopen",
-      "sources": [
-        "src/components/git/review-note.ts"
-      ]
-    },
-    {
-      "target": "review.resolve",
-      "sources": [
-        "src/components/git/review-note.ts"
-      ]
-    },
-    {
-      "target": "review.resolveChanged",
-      "sources": [
-        "src/components/git/review-summary.ts"
-      ]
-    },
-    {
-      "target": "review.save",
-      "sources": [
-        "src/components/git/review-note.ts"
-      ]
-    },
-    {
-      "target": "review.summary",
-      "sources": [
-        "src/components/git/review-summary.ts"
-      ]
-    },
-    {
-      "target": "review.title",
-      "sources": [
-        "src/workspace-changes.ts"
       ]
     },
     {
@@ -3030,12 +2716,6 @@
     },
     {
       "target": "side.reveal",
-      "sources": [
-        "index.html"
-      ]
-    },
-    {
-      "target": "side.review.title",
       "sources": [
         "index.html"
       ]
@@ -3870,10 +3550,6 @@
       "expression": "track"
     },
     {
-      "source": "src/action-settings.ts",
-      "expression": "key"
-    },
-    {
       "source": "src/components/chat/composer.ts",
       "expression": "track"
     },
@@ -4016,19 +3692,6 @@
   ],
   "feature_events": [
     {
-      "name": "action_configuration_changed",
-      "properties": {
-        "kind": "\"command\" | \"profile\" | \"project\" | \"pr_action\"",
-        "action": "\"save\" | \"remove\""
-      }
-    },
-    {
-      "name": "action_used",
-      "properties": {
-        "kind": "\"prompt\" | \"agent\""
-      }
-    },
-    {
       "name": "approval_submitted",
       "properties": {
         "approved": "boolean"
@@ -4115,10 +3778,6 @@
     },
     {
       "name": "file_search_used",
-      "properties": {}
-    },
-    {
-      "name": "git_comparison_opened",
       "properties": {}
     },
     {
@@ -4236,21 +3895,13 @@
       }
     },
     {
-      "name": "review_note_created",
-      "properties": {}
-    },
-    {
-      "name": "review_notes_sent",
-      "properties": {}
-    },
-    {
       "name": "settings_search_used",
       "properties": {}
     },
     {
       "name": "settings_section_viewed",
       "properties": {
-        "section": "\"general\" | \"agents\" | \"resources\" | \"actions\" | \"projects\" | \"work\" | \"analytics\""
+        "section": "\"general\" | \"agents\" | \"resources\" | \"projects\" | \"work\" | \"analytics\""
       }
     },
     {

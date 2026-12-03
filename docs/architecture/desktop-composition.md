@@ -19,7 +19,7 @@ with its source path. Each component has a URL with a `component` id and a
 the rendered component. At the same time, a coding agent can follow the
 manifest to the implementation and to the callers.
 
-At this time, Chat, Git, icons, Markdown, Resources and Actions use these
+At this time, Chat, Git, icons, Markdown, Resources use these
 components. The business effects stay in their controllers. The catalog is a
 layer for navigation and examples. It is not a schema that renders the product.
 
@@ -27,20 +27,20 @@ layer for navigation and examples. It is not a schema that renders the product.
 
 Import the components from `src/components/compositions.ts`. These components
 use only the shared controls, the DOM helpers, the icons and their stylesheet.
-They do not import i18n, resource models, Actions, IPC or provider catalogs. All
+They do not import i18n, resource models, IPC or provider catalogs. All
 labels come from the caller. The API has types. The layout slots accept usual
 elements that you make from the current primitives.
 
 | Component | Input and responsibility | Production use |
 | --- | --- | --- |
-| `sectionHeader` | Optional title, count, description, related controls and actions. It goes to a new line when the width is not sufficient. | Resources introduction. Actions command and profile sections. Tasks introduction. |
+| `sectionHeader` | Optional title, count, description, related controls and actions. It goes to a new line when the width is not sufficient. | Resources introduction. Tasks introduction. |
 | `toolbar` | Arrays of controls for the start and the end. It puts the search field, the filters and the actions in position. It does not own their rules. | The search and filter bars of Resources and Tasks. Section headers. |
-| `itemRow` | Title, description, icon with a type, optional status or busy state, metadata and action slots. It returns named DOM parts for local additions. | Resource rows. Command and profile cards. |
-| `overflowAction` | Accessible label, stable focus key, menu items and busy flag. It uses the shared keyboard and menu lifecycle again. It disables the actions that are not available. | Resource menus. Card and template menus of Actions. |
-| `listState` | A ready, empty, loading or error state. An optional retry callback with a label. | Resource feedback. Empty command and profile lists. |
+| `itemRow` | Title, description, icon with a type, optional status or busy state, metadata and action slots. It returns named DOM parts for local additions. | Resource rows. |
+| `overflowAction` | Accessible label, stable focus key, menu items and busy flag. It uses the shared keyboard and menu lifecycle again. It disables the actions that are not available. | Resource menus. |
+| `listState` | A ready, empty, loading or error state. An optional retry callback with a label. | Resource feedback. |
 
 Open `/design-system.html#components-preview` for an isolated composition of
-these parts. It does not import Resources or Actions. Search, pending states,
+these parts. It does not import Resources. Search, pending states,
 error recovery and local callbacks operate without application services. The
 same parts also operate in two Desktop pages of the product, not only in a
 gallery.

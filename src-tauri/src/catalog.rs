@@ -1,8 +1,7 @@
 //! The account catalog contains shared definitions. Local hubs also retain private items; only
 //! explicit links publish changes.
 use crate::lock::lock;
-use crate::state::publish;
-use crate::{actions, cloud, i18n, mcp, paths, plugins, skills, AppState};
+use crate::{cloud, i18n, mcp, paths, plugins, skills, AppState};
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -33,7 +32,7 @@ pub struct Doc {
     #[serde(default)]
     pub skills: Vec<skills::Skill>,
     #[serde(default)]
-    pub actions: Option<actions::Catalog>,
+    pub actions: Option<Value>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -329,7 +328,7 @@ fn bind(cache: &mut Cache, new: &Doc, hubs: [BTreeSet<String>; 3]) {
     }
 }
 
-fn apply(app: &AppHandle, cache: &mut Cache, new: Doc) -> Result<(), String> {
+fn apply(cache: &mut Cache, new: Doc) -> Result<(), String> {
     let mut hub = plugins::load();
     let mut servers = mcp::load();
     let local_skills = skills::load();
@@ -359,12 +358,6 @@ fn apply(app: &AppHandle, cache: &mut Cache, new: Doc) -> Result<(), String> {
                 ..item.clone()
             })?;
         }
-    }
-    // Preserve existing actions; logging in never exports the local catalog.
-    if let Some(actions) = &new.actions {
-        actions::validate(actions)?;
-        lock(&app.state::<AppState>().board).actions = actions.clone();
-        publish(app);
     }
     cache.doc = new;
     Ok(())
@@ -426,9 +419,6 @@ fn validate(doc: &Doc) -> Result<(), String> {
             return Err(invalid());
         }
     }
-    if let Some(actions) = &doc.actions {
-        actions::validate(actions)?;
-    }
     Ok(())
 }
 
@@ -463,7 +453,7 @@ fn pull_locked(app: &AppHandle) -> Result<(), String> {
         return Ok(());
     }
     if cache.revision != revision || cache.doc != doc {
-        apply(app, &mut cache, doc)?;
+        apply(&mut cache, doc)?;
     }
     cache.organizations = organizations;
     cache.revision = revision;
@@ -566,25 +556,11 @@ fn write(app: &AppHandle, mut cache: Cache, doc: Doc) -> Result<(), String> {
         }));
     }
     let (revision, doc) = parse(&value)?;
-    apply(app, &mut cache, doc)?;
+    apply(&mut cache, doc)?;
     cache.revision = revision;
     save_cache(&cache)?;
     let _ = app.emit("catalog", ());
     Ok(())
-}
-
-pub fn mutate(app: &AppHandle, change: impl Fn(&mut Doc)) -> Result<(), String> {
-    if !cloud::connected() {
-        return Ok(());
-    }
-    let _sync = lock(&SYNC);
-    let cache = load_cache();
-    let mut doc = cache.doc.clone();
-    change(&mut doc);
-    if doc == cache.doc {
-        return Ok(());
-    }
-    write(app, cache, doc)
 }
 
 pub fn save_plugin(
@@ -1188,6 +1164,14 @@ mod tests {
             }
             assert_eq!(serde_json::to_value(doc).unwrap(), expected, "{name}");
         }
+        let mut legacy = fixture["catalog"].clone();
+        legacy["catalog"]["actions"] =
+            json!({"profiles":[],"commands":[{"name":"saved"}],"extra":true});
+        let (_, doc) = parse(&legacy).unwrap();
+        assert_eq!(
+            serde_json::to_value(doc).unwrap()["actions"],
+            legacy["catalog"]["actions"]
+        );
         let mut invalid_revision = fixture["catalog"].clone();
         invalid_revision["revision"] = Value::Null;
         assert!(parse(&invalid_revision).is_err());

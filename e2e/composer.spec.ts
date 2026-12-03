@@ -96,7 +96,7 @@ test("native conversation keeps a full terminal and opens product tools on deman
   await page.locator("#wsmore").click();
   await page.getByRole("menuitem", { name: "Conversation tools", exact: true }).click();
   const tools = page.getByRole("dialog", { name: "Conversation tools", exact: true });
-  await expect(tools.locator(".actionsbtn")).toBeVisible();
+  await expect(tools.locator(".actionsbtn")).toHaveCount(0);
   await expect(tools.locator(".mdl")).toBeHidden();
   await expect(tools.locator(".effort")).toBeHidden();
   await expect(tools.locator(".composer textarea")).toBeHidden();

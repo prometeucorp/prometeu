@@ -10,4 +10,4 @@
 @import "./git/diff.css";
 @import "./git/git.css";
 
-@import "./git/review.css";
+@import "./chat/review-context.css";

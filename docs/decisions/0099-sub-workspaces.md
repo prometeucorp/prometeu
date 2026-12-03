@@ -30,10 +30,7 @@ Each delegated workspace keeps its initial conversation as its only
 conversation:
 
 - The native desktop, the portable workspace service and the browser mock
-  reject more conversations. This rule includes agent Actions.
-- Prompt Actions continue to use the current conversation.
-- When an agent Action makes a new tab, the PR button uses its current
-  path for the current conversation.
+  reject more conversations. The PR button uses the current conversation.
 - The composer, the shortcut and the tab controls obey the same rule.
 
 Main workspaces keep their usual tabs.

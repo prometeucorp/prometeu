@@ -31,11 +31,6 @@
     "action": "login_start"
   },
   {
-    "name": "action_configuration_changed",
-    "kind": "command",
-    "action": "save"
-  },
-  {
     "name": "issue_action_used",
     "integration": "linear",
     "action": "claim"
@@ -124,15 +119,6 @@
     "name": "diff_viewed"
   },
   {
-    "name": "git_comparison_opened"
-  },
-  {
-    "name": "review_note_created"
-  },
-  {
-    "name": "review_notes_sent"
-  },
-  {
     "name": "preview_opened"
   },
   {
@@ -146,10 +132,6 @@
   },
   {
     "name": "dictation_text_inserted"
-  },
-  {
-    "name": "action_used",
-    "kind": "prompt"
   },
   {
     "name": "machine_panel_opened"

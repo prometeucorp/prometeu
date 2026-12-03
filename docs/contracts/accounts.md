@@ -21,7 +21,7 @@ a person sends during that change stays in `pending_prompt` until the end of
 the turn. Answers to questions and permissions stay in the process that sent the
 request.
 
-Action tasks use the same account selection. They keep the model, the
+Task conversations from previous versions use the same account selection. They keep the model, the
 instructions, the permissions and the tools of the profile that the app
 recorded when it made the task.
 

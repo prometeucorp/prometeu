@@ -4,7 +4,6 @@ These documents specify the formats and the guarantees that go across the
 limits between processes or layers.
 
 - [Agent accounts](accounts.md) — Accounts, login, the global selection and isolated quota limits for each agent.
-- [Reusable actions and agents](actions.md) — Commands and profiles that a person can use again, the execution of tasks and the PR discovery.
 - [Agent runtime contract](agent-runtime.md) — Agent discovery, capabilities and the port that starts and controls agents.
 - [Portable application core](application-core.md) — The ports of the core, their desktop adapters and the obligations of each implementation.
 - [Browser and visual context](browser.md) — The preview, the inspection, the captures and how they go into the draft.
@@ -14,7 +13,6 @@ limits between processes or layers.
 - [Conversation Events v1](conversation-events-v1.md) — The canonical protocol that Prometeu owns.
 - [Cursor CLI](cursor.md) — The ACP transport, the external account, the conversation lifecycle and the limits of the capabilities.
 - [Desktop presentation](desktop-presentation.md) — Typed snapshots, callbacks, focus and the lifetime of resource views.
-- [Local diff review notes](diff-review.md) — Notes on a diff, their position, how the app keeps them and how a person sends them as a batch.
 - [Embedded Prometeu MCP and delegation](embedded-mcp.md) — Local orchestration that a person must enable, with agents that the client owns and optional conversation context.
 - [Public issues and private feedback](feedback.md) — Public GitHub issues or private reports with text and images through an account.
 - [Workspace Git](git.md) — The index, the worktree, the review and the Git operations on the machine of the owner.

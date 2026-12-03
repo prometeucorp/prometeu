@@ -12,6 +12,7 @@ test("catalog extracts authored identities, preserves composed gaps, and rejects
     writeFileSync(join(root, "index.html"), '<button data-track="workspace.open">Private title</button><h1 data-t="heading">Heading</h1>');
     writeFileSync(join(root, "src/example.ts"), `
       button("Private label", run, "ghost", "workspace.open");
+      button("Private label", run, "ghost", "shared.action");
       const item = { label: "Private file", track: folder ? "file.folder" : "file.open" };
       row.dataset.track = authoredPrefix + ".select";
       input.value = "/private/project";
@@ -39,15 +40,6 @@ test("catalog extracts authored identities, preserves composed gaps, and rejects
       uiButton("Private label", run, "ghost", "shared.action");
       uiInput("Private value", true, "git.conflict.result");
     `);
-    writeFileSync(join(root, "src/action-settings.ts"), `
-      const button = (key, run) => ui.button(t(key), run, undefined, key);
-      const field = (key, control) => ui.field(t(key), control, undefined, key);
-      const checkbox = (key, checked) => ui.checkbox(t(key), checked, key);
-      button("actions.newCommand", run);
-      field("actions.scope", control);
-      checkbox("actions.inherit", true);
-      ui.button("Private label", run, "ghost", "shared.action");
-    `);
     writeFileSync(join(root, "src/mcp.ts"), `
       function field(options) { return ui.input(options.value, false, options.label); }
       field({ label: "mcp.field.command", value: "Private executable", on: save });
@@ -68,11 +60,11 @@ test("catalog extracts authored identities, preserves composed gaps, and rejects
     assert.equal(generated.status, 0, generated.stderr);
     const catalog = JSON.parse(readFileSync(join(root, "docs/contracts/product-analytics-catalog.json"), "utf8"));
     assert.deepEqual(catalog.controls.map(control => control.target), [
-      "actions.inherit", "actions.newCommand", "actions.scope", "file.folder", "file.open", "git.conflict.resolve", "git.conflict.result", "git.refresh",
+      "file.folder", "file.open", "git.conflict.resolve", "git.conflict.result", "git.refresh",
       "github.connect", "github.refresh", "issues.connect", "issues.refresh", "mcp.field.command", "plugin.make.prompt",
       "resources.add", "resources.defaults", "secret.hide", "secret.show", "shared.action", "secret.key", "workspace.create", "workspace.open",
     ].sort((a, b) => a.localeCompare(b)));
-    assert.deepEqual(catalog.controls.find(control => control.target === "shared.action").sources, ["src/action-settings.ts", "src/workspace-changes.ts"]);
+    assert.deepEqual(catalog.controls.find(control => control.target === "shared.action").sources, ["src/example.ts", "src/workspace-changes.ts"]);
     assert.deepEqual(catalog.controls.find(control => control.target === "workspace.open").sources, ["index.html", "src/example.ts"]);
     assert.deepEqual(catalog.composed.filter(item => item.source === "src/example.ts").map(item => item.expression).sort(), [
       '(suppliedAction)[2]', 'authoredPrefix + ".password"', 'authoredPrefix + ".retry"', 'authoredPrefix + ".select"',

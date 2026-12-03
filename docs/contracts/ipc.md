@@ -275,9 +275,6 @@ the commits and the conflict resolution. The retired `workspace_diff`,
 backend ship together. This does not change the stored state or the relay
 clients.
 
-The [actions contract](actions.md) gives the `actions_save` and `action_start`
-commands. They use the current `board` event.
-
 `set_workspace_mcp`, `set_workspace_plugins` and `set_workspace_skills` return
 empty on success. They validate the supplied selection before they change the
 state. A save during a turn keeps all tabs and the current processes. The
@@ -985,7 +982,7 @@ status change on the screen.
 
 ## Delegated conversation admission
 
-`new_tab` and the agent `action_start` reject delegated workspaces with
+`new_tab` rejects delegated workspaces with
 `err.session.delegated` before they make a conversation. The signatures and the
 return formats do not change. The current delegated conversations and the
 legacy extra tabs stay available. See

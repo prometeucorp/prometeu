@@ -1,6 +1,5 @@
 import { isDelegatedWorkspace } from "./workspace-hierarchy";
 import { decisionSurfaceOf } from "./conversation-capabilities";
-import * as actions from "./actions";
 import * as background from "./background";
 import * as cloud from "./cloud";
 import { invoke } from "./ipc";
@@ -327,7 +326,6 @@ $("settings").addEventListener("click", () => showSettings());
 
 listen<Board>("board", ({ payload }) => {
   state = payload;
-  actions.update(state);
   team.boardChanged(state);
   alert.boardChanged(state);
   refresh();
@@ -865,19 +863,12 @@ ws.init({
   },
 });
 // Provide the same tab ownership, connection, and collaboration context to workspace and desk composers.
-actions.init(async (workspace, tab) => {
-  const target = state.workspaces.find(w => w.id === workspace);
-  if (!target) return;
-  if (!target.tabs.some(t => t.id === tab.id)) target.tabs.push(tab);
-  target.active = tab.id;
-  await openWorkspace({ ...target, active: tab.id });
-});
 const infoOf = (w: Workspace | undefined, tab: Tab | undefined): Info => ({
   decisionSurface: decisionSurfaceOf(w, tab),
   conversationMode: tab?.conversation_mode ?? "chat",
   workspace: w?.id ?? null,
   status: tab?.status ?? null,
-  task: tab?.task ?? null,
+  frozenProfile: !!tab?.task,
   mcp: tab?.task ? null : (w?.mcp ?? null),
   plugins: tab?.task ? null : (w?.plugins ?? null),
   skills: tab?.task ? null : (w?.skills ?? null),
@@ -958,7 +949,6 @@ terminals.init({
 quit.init({ board: () => state });
 state = await invoke("load_board");
 void terminals.sync();
-actions.update(state);
 team.boardChanged(state);
 alert.boardChanged(state);
 island.boardChanged(state);

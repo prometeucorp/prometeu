@@ -90,8 +90,6 @@ code samples do not count.
 - [ADR 0005](0005-portable-plugin-marketplace.md) — One portable marketplace for Claude and Codex.
 - [ADR 0007](0007-persistent-session-comments.md) — Persistent comments adjacent to the session.
 - [ADR 0008](0008-explicit-git-index.md) — An explicit Git index and operations for each repository.
-- [ADR 0009](0009-reusable-actions.md) — Commands that persons can use again, and agents that are responsible for tasks.
-- [ADR 0010](0010-default-code-review.md) — Code review in the actions registry.
 - [ADR 0012](0012-provider-accounts.md) — Local accounts and a global selection for each provider.
 - [ADR 0013](0013-remove-provider-accounts.md) — Account removal and an empty selection.
 - [ADR 0015](0015-cloud-rails.md) — An optional account in a separate Rails service.
@@ -133,7 +131,6 @@ code samples do not count.
 - [ADR 0059](0059-local-telemetry-foundation.md) — Local telemetry with common columns and typed JSON payloads in SQLite.
 - [ADR 0060](0060-isolated-desktop-presentation.md) — An isolated Desktop presentation with a view that production and the gallery share.
 - [ADR 0061](0061-background-energy-policy.md) — An explicit inhibition, only for the system, while a macOS agent operates.
-- [ADR 0062](0062-local-diff-review.md) — Local review notes and an explicit batch submission.
 - [ADR 0063](0063-account-connectors-in-the-mcp-base.md) — The claude.ai connectors of the account go into the inherited MCP base.
 - [ADR 0085](0085-portable-core.md) — A portable core with injected effects.
 - [ADR 0088](0088-github-app.md) — A GitHub App for issues, PRs and notifications through the Cloud.

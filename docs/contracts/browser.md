@@ -171,8 +171,7 @@ blocks as tags in the history. They also show them while a send waits. The
 reducer and the adapters keep the full data. Previous clients show the raw text. The app does not
 write previous transcripts again and does not migrate data.
 
-A person can send only tags, can send them with text and other attachments, or
-can use them as context in Actions. The send keeps the current error behavior
+A person can send tags alone or with text and other attachments. The send keeps the current error behavior
 and the stored queue. The presentation does not put messages in the queue
 again.
 
@@ -210,6 +209,4 @@ CLI uses the image. In this environment, the Accessibility permission stops the
 verification of the native gesture. This is not evidence that the gesture operates
 correctly.
 
-Review notes use a second text envelope with a version, through the shared
-message splitter. See
-[Local diff review](diff-review.md#text-envelope-and-compatibility).
+The message splitter also reads the review envelope from historical transcripts.

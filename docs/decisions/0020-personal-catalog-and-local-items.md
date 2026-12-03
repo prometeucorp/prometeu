@@ -78,8 +78,7 @@ the account to the ID in the local hub.
   updates the desktop.
 - A plugin copy shares the files of the clone, but not its online definition.
   Each copied skill has its own written content.
-- Legacy Actions continue to go to all desktops as before. They do not get a web
-  editor at this stage.
+- The personal catalog preserves the legacy actions field for earlier desktops.
 - Personal catalogs and organization catalogs have different owners and
   revisions. Installation directly from an organization follows
   [ADR 0039](0039-organization-catalog-on-desktop.md). It makes a local record.

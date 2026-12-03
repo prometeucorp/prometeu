@@ -22,18 +22,17 @@ a discard. The native adapter owns the caches, the sequence of changes and the
 effects on the file system and on Git.
 
 `src/diff.ts` puts the files of the scope one after the other in one scroll
-area. It shows a unified diff or a side-by-side diff. It does this in Changes,
-in Compare and in the commit view. The two presentations keep the line
+area. It shows a unified diff or a side-by-side diff. It does this in Changes
+and in the commit view. The two presentations keep the line
 numbers of each side. The side-by-side view aligns the blocks of removed lines and
 added lines between context lines. The current viewer continues to edit full
 files. A person opens it with **Open file** or with a double-click on the
 header.
 
 The panel header shows the repository, the branch and the remote, with the pull
-and push counters and an action menu. Explicit tabs show Local files, Stage,
-History and Compare. The commit form is only in Stage. Local files has an entry
+and push counters and an action menu. Explicit tabs show Local files, Stage and History. The commit form is only in Stage. Local files has an entry
 to review the index. History lists the commits in the panel and shows the
-selected commit in the center area. Compare lets the person edit the reference. The
+selected commit in the center area. The
 groups keep their state when Git refreshes. The pt-BR labels keep the terms
 branch, commit and stage. The tooltips tell what the operations do. The list
 does not show the instructions again.
@@ -48,8 +47,45 @@ The launcher can make a worktree on a new branch, or on a current local or
 remote branch. If a remote branch does not have a local branch, Git makes a
 local branch from that remote ref. The launcher refuses a branch that a
 different folder has checked out. Current branches stay after the worktree
-cleanup. New workspace branches follow the usual cleanup rule. The selected
-base for the comparison stays different from the remote ref that opened the worktree.
+cleanup. New workspace branches follow the usual cleanup rule.
+
+## Pull request discovery
+
+The app does not follow a PR automatically. It does not read the PR comments or
+the CI of a task at intervals, and it does not start agent turns itself.
+
+The general PR discovery starts when the app opens. For each clone, one scan
+examines all the workspace branches that apply. The app schedules the scan at
+these intervals:
+
+- At intervals of three minutes when the app is in the foreground and the
+  computer uses AC power.
+- At intervals of five minutes when the app is in the foreground and the
+  computer uses a battery or the power source is unknown.
+- At intervals of 15 minutes when a person cannot see the app or the app does
+  not have the focus.
+
+When the app comes back to the foreground, it requests a scan immediately if
+the last request occurred one minute ago or before. If not, the schedule continues.
+
+When a person opens a workspace, the app also refreshes the repositories of
+that workspace immediately. When a turn in the open workspace becomes stable,
+the app refreshes them again. These refreshes occur a maximum of one time in
+20 seconds for each workspace. Thus, a PR that the agent made shows quickly.
+The app monitors the turn state also when a menu or a rename field stops the
+redraws for a short time. The next redraw that the app lets occur does the
+refresh that waits, one time.
+
+The general discovery does not include archived workspaces, cleaned
+workspaces or workspaces without a branch. Recorded PRs stay available on archived workspaces. If a
+second general request comes during a scan, the app puts one more scan in the
+queue. Each general `gh pr list` has a deadline of 15 seconds and an output
+limit of 2 MiB. The app keeps the known PR metadata in these
+conditions:
+
+- The command has a failure.
+- The deadline goes by.
+- The result is empty or not completed.
 
 ## IPC commands
 
@@ -85,7 +121,7 @@ selection and the drafts stay while the workspace is in the window.
 
 `GitStatus` contains these items:
 
-- The identity (`repo`, `name`, `branch`, `base`).
+- The identity (`repo`, `name`, `branch`).
 - The upstream and the remotes.
 - The `ahead`/`behind` counters relative to the upstream.
 - `has_head` and `merging`.
@@ -108,7 +144,7 @@ workspace or repository.
 
 The backend shares one porcelain read at a time for each canonical worktree for
 the Files marks. The full status has its own single-flight slot for each
-worktree and base for the comparison. The full status includes the branch and upstream,
+canonical worktree. The full status includes the branch and upstream,
 the remotes, the counters for commits before and after the upstream, merging and the index fingerprint. It always
 reads its porcelain between the two fingerprint reads. Thus the `expected` token
 agrees with the files that it lists. It does not use an older Files scan again.
@@ -222,11 +258,10 @@ format that the review viewer uses. These are the scopes:
 - `changes`: the index compared to the worktree. It includes untracked files.
 - `staged`: HEAD compared to the index. It also operates before the first
   commit.
-- `compare`: from the merge base of the selected reference and HEAD, to HEAD.
 - `commit`: from the first parent to the selected commit. An initial commit uses
   the empty tree.
 
-The comparison of branches and the history do not include local changes. An empty
+History excludes local changes. An empty
 patch can show a binary file, metadata or the limit of 400,000 bytes. The UI
 tells the person about that limit. The diff shows a maximum of 2,500 lines for
 each file. It builds the body of each file when the file comes into the area on the
@@ -279,14 +314,6 @@ middle becomes one changed range. The viewer reads the base again when a
 different file opens. It also reads the base on board events, a maximum of one
 time in two seconds. This includes a commit that does not change the file.
 Tests: `src/line-changes.test.ts` and `file_base_reads_the_committed_text_and_empty_for_new_files`.
-
-### Review notes
-
-Local files, Stage and Compare also have permanent notes on a line, a range in
-one hunk or a file. Notes are independent of Reviewed. A person adds them
-explicitly as one tag to the draft of a selected conversation. See the
-[review contract](diff-review.md) for the position, the storage, the meaning of
-the submission, the limits and the compatibility.
 
 ### Mutations
 

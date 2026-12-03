@@ -67,7 +67,7 @@ conversation.
 
 **Files and context.** When a person selects, drops or pastes files, Prometeu
 puts their paths into that native input. It does not send the input. Browser
-context, review notes and text previews stay in the tools dialog until the
+context and text previews stay in the tools dialog until the
 person inserts them explicitly. Asynchronous preparation records the initial
 tab and the native process generation. If a failure occurs, that tab keeps its
 draft. The insertion does not resume a process or send text to a different
@@ -237,7 +237,7 @@ tests and the provider-specific conformance checks that stay.
 **Slash commands.** Slash commands and permission-mode changes are part of the
 native TUI for all providers. The shared transcript UI does not show those
 controls. It validates commands that the person types manually before it
-clears drafts. User Actions expand first. The approval and question responses
+clears drafts. The approval and question responses
 of Claude and Codex keep their integrated paths. Encrypted mode metadata for
 each tab lets shared viewers apply the same command boundary. The owner also
 rejects input that is not current or that a legacy version cannot accept.

@@ -58,10 +58,6 @@ pub enum Event {
         provider: ProviderId,
         action: ProviderAccountAction,
     },
-    ActionConfigurationChanged {
-        kind: ActionConfigurationKind,
-        action: ConfigurationAction,
-    },
     IssueActionUsed {
         integration: IssueIntegration,
         action: IssueAction,
@@ -119,17 +115,11 @@ pub enum Event {
     },
     FileSearchUsed,
     DiffViewed,
-    GitComparisonOpened,
-    ReviewNoteCreated,
-    ReviewNotesSent,
     PreviewOpened,
     BrowserContextAttached,
     PreviewCaptureCreated,
     DictationStarted,
     DictationTextInserted,
-    ActionUsed {
-        kind: ActionKind,
-    },
     MachinePanelOpened,
     QuotaViewed,
     ProjectActionUsed {
@@ -168,7 +158,6 @@ pub enum SettingsSection {
     General,
     Agents,
     Resources,
-    Actions,
     Projects,
     Work,
     Analytics,
@@ -239,22 +228,6 @@ pub enum ProviderAccountAction {
     LoginStart,
     LoginCancel,
     Select,
-    Remove,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
-#[serde(rename_all = "snake_case")]
-pub enum ActionConfigurationKind {
-    Command,
-    Profile,
-    Project,
-    PrAction,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
-#[serde(rename_all = "snake_case")]
-pub enum ConfigurationAction {
-    Save,
     Remove,
 }
 
@@ -380,13 +353,6 @@ pub enum FileKind {
     Csv,
     Pdf,
     Binary,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
-#[serde(rename_all = "snake_case")]
-pub enum ActionKind {
-    Prompt,
-    Agent,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
@@ -1074,7 +1040,6 @@ mod tests {
             "general",
             "agents",
             "resources",
-            "actions",
             "projects",
             "work",
             "analytics",
@@ -1115,7 +1080,15 @@ mod tests {
                 assert!(parse(invalid).is_err(), "{}:{key}", value["name"]);
             }
         }
-        for retired in ["message_accepted", "turn_finished"] {
+        for retired in [
+            "message_accepted",
+            "turn_finished",
+            "action_used",
+            "action_configuration_changed",
+            "git_comparison_opened",
+            "review_note_created",
+            "review_notes_sent",
+        ] {
             assert!(parse(json!({"name":retired})).is_err());
         }
     }

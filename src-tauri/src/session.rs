@@ -3795,49 +3795,26 @@ mod tests {
     }
 
     #[test]
-    fn task_launch_uses_project_override_and_freezes_tools_and_model() {
-        use crate::actions::{Catalog, Permission, Profile};
+    fn legacy_task_resumes_with_its_saved_tools_and_model() {
         use crate::selection::Selection;
+        use prometeu_core::actions::{Permission, Profile};
         let mut ws = bare();
         ws.agent = ProviderId::Codex;
         ws.project = "project".into();
         ws.mcp = Some(Selection::only(vec!["original".into()]));
-        let base = Profile {
+        let profile = Profile {
             id: "review".into(),
             name: "Reviewer".into(),
             prompt: "Review".into(),
             choice: Choice {
-                model: "sonnet".into(),
+                model: "opus".into(),
                 ..Default::default()
             },
-            mcp: None,
+            mcp: Some(vec!["original".into()]),
             plugins: Some(vec![]),
             skills: vec!["review".into()],
             permission: Permission::Ask,
         };
-        let mut catalog = Catalog {
-            profiles: vec![base.clone()],
-            ..Default::default()
-        };
-        let mut customized = base;
-        customized.choice.model = "opus".into();
-        catalog
-            .overrides
-            .entry("project".into())
-            .or_default()
-            .insert("review".into(), customized);
-        // The profile leaves MCP unset, so it freezes the resolved layer the caller supplies.
-        let resolved = ResolvedTools {
-            mcp: Some(vec!["original".into()]),
-            mcp_inherits_base: false,
-            plugins: None,
-            skills: None,
-        };
-        let profile = crate::actions::resolve(&catalog, &ws.project, "review", |agent| {
-            assert_eq!(agent, ProviderId::Claude);
-            resolved
-        })
-        .unwrap();
         let mut task = tab("task", None);
         task.conversation_mode = ConversationMode::Terminal;
         task.task = Some(

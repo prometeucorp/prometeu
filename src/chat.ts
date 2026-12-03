@@ -1,9 +1,4 @@
 import { track, trackRequestResponse } from "./analytics";
-import { reviewContextChip } from "./components/chat/review-context";
-import { mergeReviewDraft, type ReviewDraft } from "./review-comments";
-import { encodeReviewContext, reviewContext } from "./review-context";
-import { reviews } from "./review-store";
-import { reviewError } from "./components/git/review-note";
 import { composer, attachmentChip } from "./components/chat/composer";
 import { contextGauge } from "./components/chat/usage";
 import { contextBand, contextForGauge, replayIsCurrent, turnUsageText } from "./usage-presentation";
@@ -11,7 +6,6 @@ import { onTelemetryCleared } from "./telemetry";
 import { conversationBlock, errorCard, noticeCard, workCard, paintWorkHead } from "./components/chat/blocks";
 import { requestCard } from "./components/chat/requests";
 import { pendingCard } from "./components/chat/pending";
-import * as actions from "./actions";
 import * as background from "./background";
 import { invoke } from "./ipc";
 import { listen } from "@tauri-apps/api/event";
@@ -20,7 +14,7 @@ import { capabilitiesOf, onCatalogChange } from "./agents";
 import { encodeBrowserContext, type BrowserContext } from "./browser-context";
 import type { ConversationCommandV1, RequestResponse } from "./conversation";
 import { isNativeCommand } from "./conversation-capabilities";
-import { afterNativePaste, nativeFilePaste, NativeReviewAcknowledgments, type NativeConversationDraft } from "./native-conversation-draft";
+import { afterNativePaste, nativeFilePaste, type NativeConversationDraft } from "./native-conversation-draft";
 import { icon } from "./icons";
 import { fromBack, t, tn } from "./i18n";
 import { kilo } from "./context";
@@ -36,7 +30,6 @@ import { effortStep, fitsEffort, modelLabel } from "./model-choice";
 import { openModelPicker, openEffortPicker } from "./model-picker";
 import { md } from "./markdown";
 import * as mcp from "./mcp";
-import * as menu from "./menu";
 import * as plugins from "./plugins";
 import * as skills from "./skills";
 import * as trust from "./trust";
@@ -57,7 +50,7 @@ import { h, template } from "./util";
 export type Info = {
   conversationMode?: ConversationMode;
   decisionSurface?: "terminal";
-  task?: actions.TaskRun | null;
+  frozenProfile?: boolean;
   /// Frontend workspace ID; remote IDs are prefixed.
   workspace: string | null;
   status: Status | null;
@@ -111,20 +104,10 @@ const drafts = {
   files: new Map<string, string[]>(),
   contexts: new Map<string, BrowserContext[]>(),
   pending: new Map<string, number>(),
-  reviews: new Map<string, ReviewDraft>(),
 };
 const draftListeners = new Set<(key: string) => void>();
 const draftChanged = (key: string) => draftListeners.forEach(listener => listener(key));
 const nativeInsertions = new Set<string>();
-const nativeReviews = new NativeReviewAcknowledgments();
-
-/** Attach an immutable batch to any local tab without sending or replacing typed text. */
-export function attachReview(tab: string, draft: ReviewDraft) {
-  const merged = mergeReviewDraft(drafts.reviews.get(tab), draft);
-  encodeReviewContext(reviewContext(merged));
-  drafts.reviews.set(tab, merged); draftChanged(tab);
-  track({ name: "context_attached" });
-}
 
 export class ChatView {
   private feed!: HTMLElement;
@@ -249,7 +232,6 @@ export class ChatView {
     this.tl.load(snapshot.text);
     // Discard held events already included in the snapshot sequence, including initial prompts emitted while the view opens.
     for (const { seq, line } of held) if (seq > snapshot.seq) this.tl.push(line);
-    this.acknowledgeNativeReviews();
     this.renderAll();
     void this.restoreTurnUsage(key, version);
   }
@@ -315,7 +297,6 @@ export class ChatView {
       drafts.says.delete(key);
       drafts.files.delete(key);
       drafts.contexts.delete(key);
-      drafts.reviews.delete(key);
     }
     this.disposed = true;
     for (const stop of this.cleanup.splice(0)) stop();
@@ -500,7 +481,6 @@ export class ChatView {
     const context = this.tl.context;
     const changed = this.tl.push(line);
     for (const i of changed) this.dirty.add(i);
-    if ([...changed].some(at => this.tl.items[at]?.kind === "user")) this.acknowledgeNativeReviews();
     this.composerDirty ||= working !== this.tl.working || compacting !== this.tl.compacting || context !== this.tl.context;
     if (this.nativeHidden()) return;
     if (!this.raf) this.raf = requestAnimationFrame(() => this.flush());
@@ -882,7 +862,7 @@ export class ChatView {
   private buildComposer() {
     const view = composer({
       send: () => this.send(), stop: () => this.interrupt(), addFile: () => void this.addFile(),
-      voice: () => this.toggleVoice(), quote: () => this.quoteSelection(), actions: () => this.actionMenu(),
+      voice: () => this.toggleVoice(), quote: () => this.quoteSelection(),
       voiceAvailable: voice.available(),
     });
     this.box.replaceWith(view.root); this.box = view.root; this.area = view.area;
@@ -901,7 +881,6 @@ export class ChatView {
     this.gauge = contextGauge();
     this.box.querySelector(".composer-meta")!.append(this.gauge.root);
     this.cleanup.push(() => this.gauge.close());
-    this.cleanup.push(actions.onChange(() => this.paintComposer()));
     this.cleanup.push(mcp.onChange(() => this.paintComposer()));
     this.cleanup.push(() => this.stopVoice?.());
 
@@ -909,7 +888,7 @@ export class ChatView {
       this.keep();
       this.grow();
       // Slash commands own completion at prompt start; otherwise @ completes workspace file paths.
-      if (!commands.typed(this.area, this.commands(), () => { this.keep(); this.grow(); }, name => this.selectAction(name))) this.typedPath();
+      if (!commands.typed(this.area, this.providerCommands(), () => { this.keep(); this.grow(); })) this.typedPath();
     });
     this.area.addEventListener("keydown", (e) => {
       const pick = e.key === "Enter" || e.key === "Tab";
@@ -1031,8 +1010,6 @@ export class ChatView {
     for (const key of drafts.says.keys()) if (!alive.has(key)) drafts.says.delete(key);
     for (const key of drafts.files.keys()) if (!alive.has(key)) drafts.files.delete(key);
     for (const key of drafts.contexts.keys()) if (!alive.has(key)) drafts.contexts.delete(key);
-    for (const key of drafts.reviews.keys()) if (!alive.has(key)) drafts.reviews.delete(key);
-    nativeReviews.forget(alive);
   }
 
   private grow() {
@@ -1065,11 +1042,9 @@ export class ChatView {
     if (this.key && drafts.pending.has(this.key)) return;
     this.stopVoice?.(true);
     const text = this.area.value.trim();
-    if (this.selectAction()) return;
     const files = this.attached();
     const contexts = this.contexts();
-    const review = this.key ? drafts.reviews.get(this.key) : undefined;
-    if ((!text && !files.length && !contexts.length && !review) || !this.key) return;
+    if ((!text && !files.length && !contexts.length) || !this.key) return;
     const info = this.ctx.info();
     if (info.conversationMode === "terminal" && isNativeCommand(text)) {
       this.ctx.say(t("err.terminalAgent.nativeCommands"), true);
@@ -1077,13 +1052,8 @@ export class ChatView {
     }
     if (info.remote && !info.remote.online) return this.ctx.say(t("err.team.offline"), true);
     // Prepend attachments as mentions, matching the launcher's initial prompt format.
-    const said = [paths.mentions(files, info.worktree), ...contexts.map(encodeBrowserContext), ...(review ? [encodeReviewContext(reviewContext(review))] : []), text].filter(Boolean).join("\n\n");
+    const said = [paths.mentions(files, info.worktree), ...contexts.map(encodeBrowserContext), text].filter(Boolean).join("\n\n");
     const key = this.key;
-    if (review) {
-      // Submission is a local user action; backend failures may still leave a persisted queue.
-      void reviews.submit(review, key).then(() => track({ name: "review_notes_sent" })).catch(e => this.ctx.say(reviewError(e), true));
-      drafts.reviews.delete(key);
-    }
     if (this.remote) team.write(said);
     else invoke("chat_send", { session: key, text: said }).catch(e => this.ctx.say(fromBack(e), true));
     drafts.says.delete(key);
@@ -1099,11 +1069,11 @@ export class ChatView {
 
   private nativeDraftSnapshot(key: string): NativeConversationDraft {
     return { text: drafts.says.get(key) ?? "", files: [...(drafts.files.get(key) ?? [])],
-      contexts: [...(drafts.contexts.get(key) ?? [])], review: drafts.reviews.get(key) };
+      contexts: [...(drafts.contexts.get(key) ?? [])] };
   }
 
   private hasNativeDraft() {
-    return !!this.stashed() || !!this.attached().length || !!this.contexts().length || (!!this.key && drafts.reviews.has(this.key));
+    return !!this.stashed() || !!this.attached().length || !!this.contexts().length;
   }
 
   /** Keep context staged until the exact native input target accepts the paste; Enter remains local. */
@@ -1117,24 +1087,20 @@ export class ChatView {
     const current = () => !this.disposed && this.key === key && this.attachVersion === version && this.nativeControls();
     const captured = this.nativeDraftSnapshot(key);
     const worktree = this.ctx.info().worktree;
-    const text = [...captured.contexts.map(encodeBrowserContext),
-      ...(captured.review ? [encodeReviewContext(reviewContext(captured.review))] : []), captured.text].filter(Boolean).join("\n\n");
+    const text = [...captured.contexts.map(encodeBrowserContext), captured.text].filter(Boolean).join("\n\n");
     if (!text && !captured.files.length) return;
     nativeInsertions.add(key);
     draftChanged(key);
     try {
       await this.pasteNativeFiles(key, captured.files, worktree, target);
       if (text) {
-        if (captured.review) nativeReviews.remember(key, captured.review);
         await target.paste(`\n${text}\n`);
         const kept = afterNativePaste(this.nativeDraftSnapshot(key), { ...captured, files: [] });
         if (kept.text) drafts.says.set(key, kept.text); else drafts.says.delete(key);
         if (kept.contexts.length) drafts.contexts.set(key, kept.contexts); else drafts.contexts.delete(key);
-        if (kept.review) drafts.reviews.set(key, kept.review); else drafts.reviews.delete(key);
       }
       if (current()) {
         this.restore();
-        this.acknowledgeNativeReviews();
         if (!this.hasNativeDraft()) this.nativeToolsDialog?.close();
         if (!this.nativeToolsDialog) target.focus();
       }
@@ -1143,18 +1109,6 @@ export class ChatView {
     } finally {
       nativeInsertions.delete(key);
       draftChanged(key);
-    }
-  }
-
-  private acknowledgeNativeReviews() {
-    if (!this.key || this.remote) return;
-    const key = this.key;
-    const accepted = nativeReviews.observed(key, this.tl.items.flatMap(item => item.kind === "user" ? [item.text] : []));
-    for (const draft of accepted) {
-      void reviews.submit(draft, key).then(() => track({ name: "review_notes_sent" })).catch(error => {
-        nativeReviews.remember(key, draft);
-        this.ctx.say(reviewError(error), true);
-      });
     }
   }
 
@@ -1176,65 +1130,6 @@ export class ChatView {
   }
 
   /// Use commands discovered at process startup. Detached transcripts lack this metadata, so reuse the latest model-specific list or application-known defaults.
-  private commands(): commands.Suggestion[] {
-    const provider = this.providerCommands();
-    if (this.remote) return provider;
-    return [...actions.commandNames(actions.catalog().commands, provider).map(c => ({
-      name: c.name, hint: "", badge: t("actions.origin"),
-      description: [t(c.kind === "prompt" ? "actions.prompt" : "actions.agent"), c.description].filter(Boolean).join(" · "),
-    })), ...provider];
-  }
-
-  private actionMenu() {
-    if (this.remote || !this.ctx.info().workspace) return;
-    const button = this.box.querySelector<HTMLElement>(".actionsbtn")!;
-    const box = button.getBoundingClientRect();
-    menu.openAt({ x: box.left, y: box.top - 4, above: true, anchor: button }, actions.catalog().commands.length
-      ? actions.catalog().commands.map(action => ({ label: `/${action.name}`, track: "action.select", disabled: action.kind === "agent" && this.ctx.info().canCreateConversation === false, hint: t(action.kind === "prompt" ? "actions.prompt" : "actions.agent"), run: () => this.useAction(action, this.area.value) }))
-      : [{ label: t("actions.empty"), disabled: true }]);
-  }
-
-  private selectAction(name?: string): boolean {
-    if (this.remote || !this.ctx.info().workspace) return false;
-    const text = name ? `/${name} ${this.area.value.slice(this.area.selectionStart)}` : this.area.value;
-    const found = actions.findCommand(text.trim(), actions.catalog().commands, this.providerCommands());
-    if (!found) return false;
-    this.useAction(found.action, found.rest);
-    return true;
-  }
-
-  private startingAction = false;
-  private useAction(action: actions.Action, rest: string) {
-    commands.dismiss();
-    if (action.kind === "prompt") {
-      this.area.value = actions.expand(action.prompt, rest);
-      track({ name: "action_used", kind: "prompt" });
-      this.keep(); this.grow(); this.paintComposer(); this.focus();
-      return;
-    }
-    if (this.ctx.info().canCreateConversation === false) { this.ctx.say(t("err.actions.unavailable")); return; }
-    const workspace = this.ctx.info().workspace;
-    if (!workspace || this.startingAction) return;
-    this.startingAction = true;
-    const key = this.key;
-    const draft = this.area.value;
-    const contexts = this.contexts();
-    const review = key ? drafts.reviews.get(key) : undefined;
-    const context = [actions.expand(paths.mentions(this.attached(), this.ctx.info().worktree), rest), ...contexts.map(encodeBrowserContext), ...(review ? [encodeReviewContext(reviewContext(review))] : [])].filter(Boolean).join("\n\n");
-    // Preserve the draft if the backend rejects execution.
-    void actions.start(workspace, action, context).then(tab => {
-      if (review) {
-        void reviews.submit(review, tab.id).then(() => track({ name: "review_notes_sent" })).catch(e => this.ctx.say(reviewError(e), true));
-        if (key && drafts.reviews.get(key) === review) drafts.reviews.delete(key);
-      }
-      if (key && drafts.says.get(key) === draft) drafts.says.delete(key);
-      if (key) drafts.files.delete(key);
-      if (key) drafts.contexts.set(key, (drafts.contexts.get(key) ?? []).filter(context => !contexts.includes(context)));
-      if (this.key === key) { this.area.value = ""; this.grow(); }
-      if (key) draftChanged(key);
-    }).catch(e => this.ctx.say(fromBack(e), true)).finally(() => { this.startingAction = false; });
-  }
-
   private providerCommands(): Command[] {
     const info = this.ctx.info();
     if (info.conversationMode === "terminal") return [];
@@ -1270,17 +1165,6 @@ export class ChatView {
     this.feed.hidden = native;
     this.area.hidden = native;
     this.box.classList.toggle("native-controls", native);
-    const actionButton = this.box.querySelector<HTMLButtonElement>(".actionsbtn")!;
-    actionButton.hidden = !!info.remote || !info.workspace;
-    const watch = this.box.querySelector<HTMLButtonElement>(".taskwatch")!;
-    const run = info.task;
-    watch.hidden = !run;
-    if (run) {
-      watch.textContent = t(run.error ? "actions.attention" : run.done ? "actions.done" : "actions.running");
-      watch.title = run.error ? fromBack(run.error) : "";
-      watch.disabled = true;
-    }
-
     const q = (sel: string) => this.box.querySelector<HTMLElement>(sel)!;
     const hasKey = !!this.key;
     this.queuedMessage.hidden = !hasKey || !native || !info.pending;
@@ -1370,12 +1254,8 @@ export class ChatView {
     const row = this.box.querySelector<HTMLElement>(".cfiles")!;
     const list = this.attached();
     const contexts = this.contexts();
-    const review = this.key ? drafts.reviews.get(this.key) : undefined;
-    row.hidden = !list.length && !contexts.length && !review;
+    row.hidden = !list.length && !contexts.length;
     row.replaceChildren(
-      ...(review ? [reviewContextChip(reviewContext(review), () => {
-        if (this.key) { drafts.reviews.delete(this.key); draftChanged(this.key); this.focus(); }
-      })] : []),
       ...list.map((path, i) => {
         return attachmentChip({ name: path.split("/").pop() ?? path,
           title: paths.short(path, this.ctx.info().worktree), removeLabel: t("chat.attachment.remove"),
@@ -1403,7 +1283,7 @@ export class ChatView {
     if (el.hidden) return;
     const working = info.status === "rodando" || info.status === "querendo";
     // No workspace or remote ownership means this view cannot change the process configuration.
-    const fixed = !!info.remote || !info.workspace || !!info.task;
+    const fixed = !!info.remote || !info.workspace || !!info.frozenProfile;
     el.classList.toggle("ro", fixed);
     el.title = fixed ? "" : working ? t("chat.with.busy") : t("chat.with.pick");
 
@@ -1453,7 +1333,7 @@ export class ChatView {
     if (choice.model === info.model && choice.effort === info.effort) return;
     const current = this.ctx.info();
     if (info.conversationMode === "terminal" || current.conversationMode === "terminal" ||
-      !info.workspace || !this.key || current.workspace !== info.workspace || current.remote || current.task ||
+      !info.workspace || !this.key || current.workspace !== info.workspace || current.remote || current.frozenProfile ||
       current.status === "rodando" || current.status === "querendo" || current.agent !== choice.agent) return;
     void invoke("set_tab_choice", { id: info.workspace, tab: this.key, choice }).catch((e) =>
       this.ctx.say(fromBack(e), true),
@@ -1466,7 +1346,7 @@ export class ChatView {
   /// layer (ADR 0046).
   private paintMcp(info: Info) {
     const btn = this.box.querySelector<HTMLButtonElement>(".mcpbtn")!;
-    if (info.task) { btn.hidden = true; return; }
+    if (info.frozenProfile) { btn.hidden = true; return; }
     if (info.workspace) mcp.loadInherited(info.workspace, info.agent);
     const has =
       mcp.list().length > 0 ||
@@ -1503,7 +1383,7 @@ export class ChatView {
   /// Plugin selection shares MCP's ownership and next-spawn application rule.
   private paintPlugins(info: Info) {
     const btn = this.box.querySelector<HTMLButtonElement>(".plugbtn")!;
-    if (info.task) { btn.hidden = true; return; }
+    if (info.frozenProfile) { btn.hidden = true; return; }
     const has = plugins.list().some((p) => !skills.packageIds().has(p.id)) || info.plugins !== null;
     btn.hidden =
       !!info.remote ||
@@ -1536,7 +1416,7 @@ export class ChatView {
   /// plugin capability gate and next-spawn rule.
   private paintSkills(info: Info) {
     const btn = this.box.querySelector<HTMLButtonElement>(".skillbtn")!;
-    if (info.task) { btn.hidden = true; return; }
+    if (info.frozenProfile) { btn.hidden = true; return; }
     const has = skills.packageIds().size > 0 || info.skills !== null;
     btn.hidden =
       !!info.remote ||

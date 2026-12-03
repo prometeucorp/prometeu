@@ -1,7 +1,6 @@
 import { invoke as tauriInvoke, type InvokeOptions } from "@tauri-apps/api/core";
 import type * as T from "./types";
 import type { AgentDescriptor, ModelCatalog } from "./agents";
-import type { Catalog } from "./actions";
 import type { CatalogState, Kind } from "./catalog";
 import type { CloudStatus } from "./cloud";
 import type { ConversationCommandV1 } from "./conversation";
@@ -35,8 +34,6 @@ export type Commands = {
   account_remove: { args: { id: string }; result: Accounts };
   account_select: { args: { id: string }; result: Accounts };
   accounts: { args: undefined; result: Accounts };
-  action_start: { args: { workspace: string; name: string; context: string }; result: T.Tab };
-  actions_save: { args: { catalog: Catalog }; result: void };
   add_project: { args: { path: string }; result: T.Project };
   create_project: { args: { directory: string; name: string }; result: T.Project };
   clone_project: { args: { source: string; directory: string }; result: T.Project };
