@@ -76,7 +76,11 @@ The macOS native surface uses these commands:
 When a person opens a local terminal tab and the snapshot shows a stopped
 process, the tab calls resume automatically. Then it gets the new snapshot. The
 app combines view requests that occur at the same time. The command is idempotent
-for a connected process under the session input gate. A failure gives a manual
+for a connected process under the session input gate. If the full screen
+snapshot of a connected process fails, the command replaces the process. A
+rejected snapshot keeps the emulator live, and an idle agent does not write the
+output that stops it. Without this rule, the manual retry cannot recover the
+view. The app log records the code of each snapshot failure. A failure gives a manual
 retry. It does not start an automatic retry loop. Tests in
 `src/terminal-conversation.test.ts` examine the resume, views at the same time and
 results that come after navigation or after the view is removed.

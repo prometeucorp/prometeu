@@ -1042,6 +1042,26 @@ impl Transport {
             && self.screen.as_ref().is_none_or(screen::Screen::connected)
     }
 
+    /// The full screen for a restored view. A rejected snapshot leaves the emulator live, and an
+    /// idle provider writes nothing that could fail it, so the log line is the only trace.
+    fn screen_snapshot(
+        &self,
+        screen: &screen::Screen,
+    ) -> Result<prometeu_process::terminal_state::AppliedSnapshot, String> {
+        screen.snapshot().map_err(|error| {
+            diagnose(&self.generation, &format!("screen.snapshot:{error:?}"));
+            i18n::t("err.terminalAgent.screen")
+        })
+    }
+
+    /// A live process whose screen cannot be restored leaves the view without input. Resume
+    /// must replace that incarnation instead of keeping it.
+    fn restorable(&self) -> bool {
+        self.screen
+            .as_ref()
+            .is_none_or(|screen| self.screen_snapshot(screen).is_ok())
+    }
+
     pub(crate) fn write_bytes(&self, bytes: &[u8]) -> Result<(), String> {
         self.write_inner(bytes)
     }
@@ -2254,9 +2274,7 @@ pub fn agent_terminal_snapshot(
         });
     };
     if let Some(screen) = &terminal.screen {
-        let snapshot = screen
-            .snapshot()
-            .map_err(|_| i18n::t("err.terminalAgent.screen"))?;
+        let snapshot = terminal.screen_snapshot(screen)?;
         return Ok(TerminalSnapshot {
             data: Vec::new(),
             seq: snapshot.chunk_seq,
@@ -2295,10 +2313,16 @@ pub fn agent_terminal_resume(
     if !terminal {
         return Err(i18n::t("err.session.noTab"));
     }
-    if get(&state, &session).is_some_and(|terminal| terminal.connected()) {
+    if resume_keeps(get(&state, &session).as_deref()) {
         return Ok(());
     }
     crate::session::revive(&app, &state, &session).map(|_| ())
+}
+
+/// Resume keeps a connected process only while its screen can be restored. Otherwise it starts
+/// a new incarnation from the transcript.
+fn resume_keeps(terminal: Option<&Transport>) -> bool {
+    terminal.is_some_and(|terminal| terminal.connected() && terminal.restorable())
 }
 
 #[cfg(test)]
@@ -2474,6 +2498,57 @@ mod tests {
             }),
             bytes,
         )
+    }
+
+    /// A screen whose helper accepts the stream and then gives `snapshot` as its next answer.
+    fn screen_answering(snapshot: &str) -> screen::Screen {
+        let mut helper = std::process::Command::new("/bin/sh");
+        helper.env("SNAPSHOT", snapshot).arg("-c").arg(concat!(
+            r#"read _; echo '{"v":1,"id":"request-1","ok":true,"result":{"seq":0}}'; "#,
+            r#"read _; printf '%s\n' "$SNAPSHOT"; read _"#,
+        ));
+        screen::Screen::with_command(
+            helper,
+            "session",
+            "incarnation",
+            TerminalSize { cols: 2, rows: 1 },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn resume_replaces_a_live_process_only_when_its_screen_cannot_be_restored() {
+        let resumed_with = |screen| {
+            let (mut transport, _) = fixture();
+            Arc::get_mut(&mut transport).unwrap().screen = Some(screen);
+            assert!(transport.connected());
+            resume_keeps(Some(&transport))
+        };
+        // The helper refuses the snapshot, as it does for a screen that holds an unterminated
+        // oversized escape sequence. An idle provider never writes again, so the screen stays
+        // live and only a new incarnation can repair the view.
+        assert!(!resumed_with(screen_answering(
+            r#"{"v":1,"id":"request-2","ok":false,"error":{"code":"snapshot_unavailable"}}"#
+        )));
+        let blank = r##"{"v":1,"session":"session","generation":"incarnation","seq":0,"cols":2,"rows":1,"scrollback":0,
+            "viewportLines":[""],"viewportCharacterColumns":[[]],
+            "viewportStyles":[[{"start":0,"end":2,"dim":false,"inverse":false,
+                "foreground":{"mode":"default","value":-1},"background":{"mode":"default","value":-1}}]],
+            "appearance":{"foreground":"#ffffff","background":"#000000","cursor":"#ffffff"},"active":"normal",
+            "normal":{"ansi":"","cursor":{"x":0,"y":0,"wrapPending":false},"scrollTop":0,"scrollBottom":0,
+                "savedCursor":{"x":0,"y":0,"origin":false,"attributes":""},"wrapCell":null},
+            "alternate":null,"modes":{"applicationCursorKeysMode":false,"applicationKeypadMode":false,
+                "bracketedPasteMode":false,"insertMode":false,"originMode":false,"reverseWraparoundMode":false,
+                "sendFocusMode":false,"wraparoundMode":true,"mouseTrackingMode":"none","mouseEncoding":"DEFAULT",
+                "cursorHidden":false,"cursorStyle":"block","cursorBlink":false},
+            "rehydrate":"","title":"","titleTruncated":false,"links":[],"pendingEscape":"","pendingUtf8":""}"##
+            .split_whitespace()
+            .collect::<String>();
+        assert!(resumed_with(screen_answering(&format!(
+            r#"{{"v":1,"id":"request-2","ok":true,"result":{blank}}}"#
+        ))));
+        // A tab without a terminal, or with a stopped one, always resumes.
+        assert!(!resume_keeps(None));
     }
 
     #[test]
