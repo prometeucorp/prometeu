@@ -33,7 +33,7 @@ impl Screen {
         Self::with_command(command()?, session, generation, size)
     }
 
-    fn with_command(
+    pub(super) fn with_command(
         command: Command,
         session: &str,
         generation: &str,

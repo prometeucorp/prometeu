@@ -1042,6 +1042,26 @@ impl Transport {
             && self.screen.as_ref().is_none_or(screen::Screen::connected)
     }
 
+    /// The full screen for a restored view. A rejected snapshot leaves the emulator live, and an
+    /// idle provider writes nothing that could fail it, so the log line is the only trace.
+    fn screen_snapshot(
+        &self,
+        screen: &screen::Screen,
+    ) -> Result<prometeu_process::terminal_state::AppliedSnapshot, String> {
+        screen.snapshot().map_err(|error| {
+            diagnose(&self.generation, &format!("screen.snapshot:{error:?}"));
+            i18n::t("err.terminalAgent.screen")
+        })
+    }
+
+    /// A live process whose screen cannot be restored leaves the view without input. Resume
+    /// must replace that incarnation instead of keeping it.
+    fn restorable(&self) -> bool {
+        self.screen
+            .as_ref()
+            .is_none_or(|screen| self.screen_snapshot(screen).is_ok())
+    }
+
     pub(crate) fn write_bytes(&self, bytes: &[u8]) -> Result<(), String> {
         self.write_inner(bytes)
     }
@@ -2254,9 +2274,7 @@ pub fn agent_terminal_snapshot(
         });
     };
     if let Some(screen) = &terminal.screen {
-        let snapshot = screen
-            .snapshot()
-            .map_err(|_| i18n::t("err.terminalAgent.screen"))?;
+        let snapshot = terminal.screen_snapshot(screen)?;
         return Ok(TerminalSnapshot {
             data: Vec::new(),
             seq: snapshot.chunk_seq,
@@ -2295,7 +2313,7 @@ pub fn agent_terminal_resume(
     if !terminal {
         return Err(i18n::t("err.session.noTab"));
     }
-    if get(&state, &session).is_some_and(|terminal| terminal.connected()) {
+    if get(&state, &session).is_some_and(|terminal| terminal.connected() && terminal.restorable()) {
         return Ok(());
     }
     crate::session::revive(&app, &state, &session).map(|_| ())
@@ -2474,6 +2492,31 @@ mod tests {
             }),
             bytes,
         )
+    }
+
+    #[test]
+    fn resume_replaces_a_live_process_whose_screen_cannot_be_restored() {
+        // The helper accepts the stream and then refuses the snapshot, as it does for a screen
+        // that holds an unterminated oversized escape sequence. An idle provider never writes
+        // again, so the screen stays live and only resume can repair the view.
+        let mut helper = std::process::Command::new("/bin/sh");
+        helper.arg("-c").arg(concat!(
+            r#"read _; echo '{"v":1,"id":"request-1","ok":true,"result":{"seq":0}}'; "#,
+            r#"read _; echo '{"v":1,"id":"request-2","ok":false,"error":{"code":"snapshot_unavailable"}}'; "#,
+            "read _",
+        ));
+        let screen = screen::Screen::with_command(
+            helper,
+            "session",
+            "incarnation",
+            TerminalSize { cols: 80, rows: 24 },
+        )
+        .unwrap();
+        let (mut transport, _) = fixture();
+        assert!(transport.restorable());
+        Arc::get_mut(&mut transport).unwrap().screen = Some(screen);
+        assert!(transport.connected());
+        assert!(!transport.restorable());
     }
 
     #[test]
