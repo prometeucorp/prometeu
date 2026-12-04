@@ -28,7 +28,7 @@ stable navigation keys and data that a machine can read.
 | --- | --- | --- |
 | Buttons, fields, selection, dialogs, notices | `primitives.ts`, `menu.ts` | Current Desktop imports go through `src/ui.ts` and `src/menu.ts` |
 | Icons, file icons, provider marks, avatars | `icons.ts`, `icon-button.ts` | The current `src/icons.ts` facade, the chat composer, the Git toolbar |
-| Headers, toolbars, rows, list states | `compositions.ts` | Resources and Actions |
+| Headers, toolbars, rows, list states | `compositions.ts` | Resources and the Tasks inbox |
 | Resource library | `resource-view.ts` | Settings Resources |
 | Local usage and the data of each session | `usage-history.ts` | Settings Analytics |
 | Tool, reasoning, text, work and error blocks | `chat/blocks.ts` | `ChatView` in workspace and desk |
@@ -38,9 +38,8 @@ stable navigation keys and data that a machine can read.
 | User message, browser context, tool input, context report | `chat/content.ts` | Desktop and current mobile consumers through a compatibility facade |
 | Markdown and fenced code | `chat/markdown.ts` | Current consumers through `src/markdown.ts`. It keeps the escape behavior and the copy behavior |
 | Git file rows, groups, commit form | `git/file-row.ts`, `git/group.ts`, `git/commit-form.ts` | Workspace Changes |
-| Review notes, editor and summary | `git/review-note.ts`, `git/review-summary.ts` | The diff reader and the Workspace review controller |
-| Review message tag | `chat/review-context.ts` | Chat drafts and portable history |
-| Diff reader | `git/diff-view.ts` | `src/diff.ts` adapter. The storage of reviews stays there |
+| Review message tag | `chat/review-context.ts` | Historical messages |
+| Diff reader | `git/diff-view.ts` | `src/diff.ts` adapter. The storage of read marks stays there |
 
 `primitives.ts` and `menu.ts` export the current design-system package again.
 There is one implementation, not a Desktop fork. The manifest records that

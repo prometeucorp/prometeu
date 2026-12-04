@@ -32,9 +32,8 @@ the error processing and the operations that wait. A transitive import check
 prevents the view from the use of those integrations.
 
 The shared Desktop compositions in `src/components/compositions.ts` supply
-headers, toolbars, rows, overflow menus and list states to Resources and to
-Actions. Their CSS controls the shared geometry. The resource columns and the
-action-card variants stay local. A different gallery composes these parts
+headers, toolbars, rows, overflow menus and list states to Resources. Their CSS
+controls the shared geometry. The resource columns stay local. A different gallery composes these parts
 without the adapter of a feature. The compositions have a stricter import
 boundary than the Resource view. They can import only the UI and menu facades,
 their own CSS and the shared package. The resource CSS controls its layout
@@ -70,8 +69,7 @@ the current callbacks give the smallest boundary that can run independently.
 This change edits many hub projection functions. Thus the current desktop
 catalog and MCP journeys and an adapter test without DOM prove compatibility.
 The view shows load and error snapshots, but it does not change the load policy
-of the hubs. Actions uses the shared components, and it keeps its editor and
-save operations. The other Settings pages keep their current integration.
+of the hubs. The other Settings pages keep their current integration.
 
 No saved format or wire format changes. If Prometeu removes the presentation
 and the adapters together, a data migration is not necessary. The shared

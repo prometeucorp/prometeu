@@ -129,21 +129,18 @@ The analytics catalog gives all property types. This table gives the meaning:
 | `file_opened` | The person opens a viewer explicitly after Prometeu reads the file without an error, by closed viewer type. A refresh or a selection of the active file is not included. |
 | `file_search_used` | The person opens the search in the file viewer. |
 | `file_operation_completed` | A save, a new file, a rename, a move, a move to the trash or a return from the trash, without an error. No path or contents. |
-| `diff_viewed`, `git_comparison_opened` | An explicit entry into a diff view or into a view that compares. Status polling is not included. |
+| `diff_viewed` | An explicit entry into a diff view. Status polling is not included. |
 | `git_operation_completed` | A stage, unstage, commit, fetch, pull, push, publish, discard or conflict resolution without an error. |
-| `review_note_created`, `review_notes_sent` | Prometeu stores a new review note, or records locally that a batch was sent. The send does not prove that the provider received it or that the review is complete. |
 | `terminal_opened` | Prometeu spawns a new interactive terminal. A new connection to a current PTY is not included. |
 | `project_script_started`, `project_script_stopped` | The start of a new Setup or Run process, or an explicit stop of a process that operates. Setup includes the automatic preparation of the workspace. |
 | `preview_opened`, `browser_context_attached`, `preview_capture_created` | The person opens the preview from a different view, attaches context from the inspector or makes a capture. Prometeu sends no URL, HTML or image. |
 | `dictation_started`, `dictation_text_inserted` | Recognition starts. Then the first insertion of a complete transcript in each dictation session. Interim text is not counted or sent. |
-| `action_used` | A prompt action expands into the draft, or an agent action starts without an error. |
-| `settings_section_viewed`, `settings_search_used` | An entry into General, Agents, Resources, Actions, Projects, Work and team or Analytics, or the start of a settings search that is not empty. Each redraw or keystroke is not included. |
+| `settings_section_viewed`, `settings_search_used` | An entry into General, Agents, Resources, Projects, Work and team or Analytics, or the start of a settings search that is not empty. Each redraw or keystroke is not included. |
 | `preference_changed` | An explicit change to one of the permitted preference categories. |
 | `resource_action_used` | A resource save, remove, install, update, copy or share, or an explicit operation of authentication, check, discovery or generation. A check can report a probe failure. Generation records that the service accepted the job. |
 | `resource_selection_changed` | A change of resource defaults, of the global selection or of a workspace selection. Enabling does not prove that the resource operated. |
 | `integration_action_used` | Integration preparation actions. GitHub connect must return a connected status. Cloud connect must have a completed login poll. |
 | `provider_account_action_used` | A login start or cancellation, an account selection or a removal. A login start is not a completed authentication. |
-| `action_configuration_changed` | A person saves or removes a command, a profile or an override configuration. |
 | `issue_action_used` | A person claims an issue, opens its source, opens a current workspace or prepares the creation launcher. The preparation is not a new workspace. |
 | `notification_action_used` | Explicit actions in the inbox or the island, read actions and navigation. Notification delivery is not included. |
 | `collaboration_action_used` | Explicit actions about organizations, sharing, permissions, pending input and comments through the desktop shell. No participant identifiers. |
@@ -203,7 +200,7 @@ also make a workspace. Daily, weekly and monthly activity and retention use this
 same definition of seen interaction. New starts of the process and claims of
 completed work are not part of it.
 
-The adoption inventory includes all 50 feature events and the two creation
+The adoption inventory includes historical feature events and the two creation
 events. It includes entries with no observations. Its window is always the
 last 28 days. In this window, it counts these values:
 

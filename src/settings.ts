@@ -1,8 +1,6 @@
 import { cleanupSettingsRow } from "./cleanup";
 import { track } from "./analytics";
 import * as accountUI from "./accounts";
-import * as actions from "./actions";
-import * as actionSettings from "./action-settings";
 import { analyticsRow, loadAnalytics } from "./analytics-settings";
 import { invoke } from "./ipc";
 import { listen } from "@tauri-apps/api/event";
@@ -41,6 +39,7 @@ type Ctx = { say: (text: string, isError?: boolean) => void };
 let ctx: Ctx;
 let status: LinearStatus = { connected: false, can_assign: false, who: null, busy: false };
 let githubStatus: GitHubStatus = { connected: false, login: null, busy: false, code: null, url: null, install_url: "" };
+let projectList: Board["projects"] = [];
 let conversationMode: ConversationMode = "chat";
 let conversationModesEnabled = false;
 /// The execution host enables this control only when native terminal conversations are available.
@@ -48,14 +47,16 @@ export function useConversationModes(enabled: boolean) { conversationModesEnable
 
 export async function init(context: Ctx) {
   ctx = context;
-  const modeChanged = (board: Board) => {
+  const boardChanged = (board: Board) => {
+    projectList = board.projects;
+    refreshPages("projects");
     const mode = board.conversation_mode ?? "chat";
     if (mode === conversationMode) return;
     conversationMode = mode;
     refreshPages("geral");
   };
-  listen<Board>("board", ({ payload }) => modeChanged(payload));
-  void invoke("load_board").then(modeChanged).catch(() => {});
+  listen<Board>("board", ({ payload }) => boardChanged(payload));
+  void invoke("load_board").then(boardChanged).catch(() => {});
   onCatalogChange(() => { if (!$("settingsView").hidden) { paintDefaultModel(); paintDefaultEffort(); } });
   accountUI.onChange(() => refreshPages("agentes"));
   remoteMachines.onChange(() => {
@@ -69,7 +70,6 @@ export async function init(context: Ctx) {
     await catalog.load();
   });
   skills.onChange(() => refreshPages("recursos", "agentes"));
-  actions.onChange(() => refreshPages("acoes", "projects"));
   listen<LinearStatus>("linear", ({ payload }) => {
     status = payload;
     refreshPages("trabalho");
@@ -130,11 +130,8 @@ const PAGES: Page[] = [
   { id: "recursos", title: "settings.resources", description: "settings.resources.intro", glyph: "plug", sections: [
     { id: "resources", title: "settings.resources", rows: () => [resourceSettings(() => navigate("agentes", "defaults"))], keywords: ["settings.mcp", "settings.plugins", "skill.title"] },
   ] },
-  { id: "acoes", title: "actions.title", description: "actions.intro", glyph: "list-tree", sections: [
-    { id: "actions", title: "actions.title", rows: () => actionSettings.settingsRows(draw, ctx.say), keywords: ["actions.commands", "actions.profiles"] },
-  ] },
   { id: "projects", title: "projects.title", description: "projects.intro", glyph: "folder", sections: [
-    { id: "projects", title: "projects.title", rows: () => projects.settingsRows(actions.projects(), ctx.say, draw), keywords: ["projects.machine", "projects.remoteFolder", "projects.clone"] },
+    { id: "projects", title: "projects.title", rows: () => projects.settingsRows(projectList, ctx.say, draw), keywords: ["projects.machine", "projects.remoteFolder", "projects.clone"] },
   ] },
   { id: "trabalho", title: "settings.work", description: "settings.work.intro", glyph: "users", sections: [
     { id: "team", title: "settings.team", rows: teamRows },
@@ -178,7 +175,7 @@ export function draw() {
     historyObserver?.disconnect(); historyObserver = undefined;
     historyViewed = false;
     observedPage = open;
-    const sections = { geral: "general", agentes: "agents", recursos: "resources", acoes: "actions", projects: "projects", trabalho: "work", analytics: "analytics" } as const;
+    const sections = { geral: "general", agentes: "agents", recursos: "resources", projects: "projects", trabalho: "work", analytics: "analytics" } as const;
     track({ name: "settings_section_viewed", section: sections[open] });
   }
   // Close snapshot menus before recording their restored trigger focus.
@@ -236,7 +233,7 @@ export function draw() {
       const title = h("h2", "", t(section.title)); title.id = `${group.id}-title`;
       group.setAttribute("aria-labelledby", title.id);
       const panel = h("div", "settings-panel"); panel.append(...section.rows());
-      if (page.id === "recursos" || page.id === "acoes" || page.id === "projects" || section.id === "telemetry") { title.hidden = true; panel.classList.add("settings-unboxed"); }
+      if (page.id === "recursos" || page.id === "projects" || section.id === "telemetry") { title.hidden = true; panel.classList.add("settings-unboxed"); }
       group.append(title, panel); content.append(group);
     }
     const history = content.querySelector<HTMLElement>(".telemetry-settings");

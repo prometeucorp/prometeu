@@ -474,8 +474,9 @@ pub struct Board {
     /// Delegation ownership belongs to conversations, not processes or workspace membership.
     #[serde(default)]
     pub delegations: Vec<crate::delegation::Delegation>,
-    #[serde(default)]
-    pub actions: crate::actions::Catalog,
+    /// Keep catalogs from earlier versions intact when the board is saved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actions: Option<serde_json::Value>,
     /// The global layer of the tool selection, one `Selection` per axis, app-local under the root.
     /// Absent by default so an old board keeps injecting exactly what it used to. See
     /// docs/contracts/persistence.md and ADR 0045.
@@ -558,7 +559,7 @@ impl Default for Board {
             conversation_mode: ConversationMode::Chat,
             telemetry_ids: Default::default(),
             delegations: Vec::new(),
-            actions: Default::default(),
+            actions: None,
             tools: Tools::default(),
             tool_trust: Vec::new(),
             projects: Vec::new(),
@@ -584,7 +585,6 @@ impl Board {
     /// Reconcile runtime state, migrate older fields and expose interrupted preparation. Separated
     /// from filesystem loading because parallel tests must not share environment overrides.
     pub fn revive(&mut self) {
-        self.actions.initialize_defaults();
         for delegation in &mut self.delegations {
             let pending = self
                 .workspaces
@@ -646,8 +646,8 @@ impl Board {
                 tab.interrupted |= matches!(tab.status, Status::Rodando | Status::Querendo);
                 tab.status = Status::Desligada;
                 // Tasks from versions with the removed PR monitor carry a start time and may wait
-                // for PR updates that no longer arrive. Settle them once so the command can start
-                // again; their transcript and any queued message stay visible in the tab.
+                // for PR updates that no longer arrive. Keep their transcript and any queued
+                // message visible when the tab reopens.
                 if let Some(run) = tab.task.as_mut().filter(|run| run.checked_at > 0) {
                     run.done = true;
                     run.paused = false;
@@ -822,6 +822,21 @@ mod tests {
                    "branch":"b","worktree":"/wt","stage":"Fazendo"{extra}}}]}}"#
         );
         serde_json::from_str(&json).expect("board did not deserialize")
+    }
+
+    #[test]
+    fn retired_action_catalog_round_trips_without_defaults_or_rewrites() {
+        let actions = serde_json::json!({"commands":[{"name":"saved-command","prompt":"Saved prompt"}],"custom_field":true});
+        let mut board: Board = serde_json::from_value(
+            serde_json::json!({"actions":actions,"projects":[],"workspaces":[]}),
+        )
+        .unwrap();
+        board.revive();
+        assert_eq!(serde_json::to_value(board).unwrap()["actions"], actions);
+        assert!(serde_json::to_value(Board::default())
+            .unwrap()
+            .get("actions")
+            .is_none());
     }
 
     #[test]

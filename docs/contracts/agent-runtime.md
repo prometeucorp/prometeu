@@ -243,7 +243,7 @@ write removes only that file from the draft. Thus, after a subsequent failure,
 the remaining files and context stay available, and the correct writes do not
 occur again.
 
-Browser context, review notes and dictated text can have an insertion failure.
+Browser context and dictated text can have an insertion failure.
 In that condition, these items stay staged in the tools dialog of the initial
 tab. A correct paste keeps
 all context that a person added while the write waited. A review submission
@@ -262,7 +262,7 @@ items:
 - Allow always.
 - The plan action that enables the bypass.
 
-User Actions continue to expand before the command validation. Usual prompts
+Usual prompts
 and the answers to each Claude or Codex request keep their current paths. The
 app rejects manual slash input before the composer discards its draft or
 attachments. Expired callbacks validate the conversation mode and the
@@ -549,7 +549,7 @@ but they cannot tell that a model is available. Unknown saved selections stay
 readable, but they do not become new models that a person can select. For new
 workspaces, a person must explicitly correct saved models that are not
 available or efforts that the model cannot use. A refresh alone does not change
-a workspace, a tab or an action profile.
+a workspace or a saved tab.
 
 Effort menus contain the provider default (an empty string in stored
 selections) and only the levels that the native CLI advertises. Unknown level
@@ -672,7 +672,7 @@ It does not include the items that the project declares if their hash is not
 approved
 ([ADR 0045](../decisions/0045-layered-tool-selection.md)). The resolution uses
 the provider that the tab uses, not the workspace default. This includes the
-override of a new tab or the provider of an action profile. A model or effort
+override of a new tab or the provider in a saved task profile. A model or effort
 override in that provider keeps the resolved set. Task tabs continue to use
 their frozen resolved profile. The regressions in `session.rs` examine these
 selections for Claude and Codex.
@@ -774,7 +774,7 @@ These responsibilities are not part of the adapter:
 
 ## Task profiles
 
-[Task](actions.md) launches add stored instructions and a permission policy
+A task conversation from an earlier version resumes with its stored instructions and permission policy
 (`ask` or `auto`). The session stores the resolved configuration. Claude gets
 the added instructions through `--append-system-prompt`. Codex gets
 `developerInstructions` when it starts or resumes the thread. Approval with

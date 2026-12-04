@@ -23,7 +23,8 @@ export type Tab = {
   decision_surface?: "terminal";
   /// Omitted on older boards and for the chat surface; fixed when the conversation starts.
   conversation_mode?: ConversationMode;
-  task?: import("./actions").TaskRun | null;
+  /** Earlier versions saved a frozen agent profile on action tabs. */
+  task?: Record<string, unknown> | null;
   /// Restart-only runtime choices; older boards omit both.
   plan?: boolean;
   permission?: "ask" | "auto" | null;
@@ -68,7 +69,6 @@ export type GitStatus = {
   repo: number;
   name: string;
   branch: string | null;
-  base: string;
   upstream: string | null;
   remotes: string[];
   ahead: number;
@@ -81,7 +81,7 @@ export type GitStatus = {
   conflicts: GitFile[];
   error: string | null;
 };
-export type GitScope = "staged" | "changes" | "compare" | "commit";
+export type GitScope = "staged" | "changes" | "commit";
 export type GitDiff = { base: string; head: string; files: Change[] };
 export type GitCommit = { oid: string; subject: string; author: string; date: string; outgoing: boolean };
 export type GitBranch = { name: string; current: boolean; remote: boolean; worktree: string | null; workspace: string | null };
@@ -374,7 +374,7 @@ export type DelegationExecution = { id: string; state: string; source: string; a
 // Owner identifies an MCP client; legacy conversation IDs remain valid.
 export type Delegation = { id: string; owner: string; workspace: string; task: string; request_key: string; request_hash: string; repository_heads: Record<string, string>; permission?: "ask" | "auto" | null; executions: DelegationExecution[]; background: import("./conversation").BackgroundTask[] | null; requests: import("./conversation").ConversationEventV1[] };
 
-export type Board = { conversation_mode?: ConversationMode; telemetry_ids?: Record<string, string>; delegations?: Delegation[]; actions?: import("./actions").Catalog; tools?: Tools; tool_trust?: ToolTrust[]; projects: Project[]; terminals?: TerminalSession[]; workspaces: Workspace[] };
+export type Board = { conversation_mode?: ConversationMode; telemetry_ids?: Record<string, string>; delegations?: Delegation[]; tools?: Tools; tool_trust?: ToolTrust[]; projects: Project[]; terminals?: TerminalSession[]; workspaces: Workspace[] };
 
 /// The authenticated Linear user and organization.
 export type LinearWho = { id: string; name: string; email: string; org: string; org_key: string };
@@ -439,7 +439,7 @@ export type Change = {
 /// Repository changes include branch commits and uncommitted edits relative to the base, in workspace repository order. Unchanged repositories return empty file lists.
 export type RepoDiff = {
   name: string;
-  /// Branch base used for ahead counts and comparisons.
+  /// Branch base of the workspace.
   base: string;
   ahead: number;
   /// Commits not yet pushed, distinguishing local commits from remote PR contents.

@@ -53,18 +53,18 @@ fn saved_files_invalidate_immediately_and_external_edits_appear_after_fallback()
     let repo = Repository::new();
     repo.write("tracked.txt", "initial\n");
     repo.commit("initial");
-    let first = cached_status(&repo.0, "main").unwrap();
+    let first = cached_status(&repo.0).unwrap();
     assert!(first.changes.is_empty());
     repo.write("tracked.txt", "changed\n");
     invalidate_path(&repo.0.join("tracked.txt"));
-    let changed = cached_status(&repo.0, "main").unwrap();
+    let changed = cached_status(&repo.0).unwrap();
     assert!(changed
         .changes
         .iter()
         .any(|file| file.path == "tracked.txt"));
     repo.write("external.txt", "external\n");
     std::thread::sleep(STATUS_TTL + Duration::from_millis(50));
-    let external = cached_status(&repo.0, "main").unwrap();
+    let external = cached_status(&repo.0).unwrap();
     assert!(external
         .changes
         .iter()
@@ -82,7 +82,7 @@ fn a_commit_token_never_describes_an_older_files_scan() {
     assert!(raw_status(&repo.0).unwrap().contains("?? secret.env"));
     // An agent stages it without an app invalidation.
     repo.git(&["add", "secret.env"]);
-    let shown = cached_status(&repo.0, "main").unwrap();
+    let shown = cached_status(&repo.0).unwrap();
     assert_eq!(entries(&shown.staged), [("secret.env", "A")]);
     assert_eq!(shown.index, fingerprint(&repo.0).unwrap());
     // Verify the offered snapshot independently of how long the Git commands take.
@@ -338,7 +338,7 @@ fn status_and_diffs_separate_index_worktree_and_untracked_paths() {
     std::fs::remove_file(repo.0.join("gone.txt")).unwrap();
     repo.write("new ç\nfile.txt", "untracked\n");
 
-    let value = status(&repo.0, "main").unwrap();
+    let value = status(&repo.0).unwrap();
     assert!(value.has_head);
     assert_eq!(value.branch.as_deref(), Some("main"));
     assert_eq!(entries(&value.staged), [("a.txt", "M")]);
@@ -377,10 +377,10 @@ fn status_and_diffs_separate_index_worktree_and_untracked_paths() {
 
     repo.act(GitAction::Unstage, &["a.txt"]).unwrap();
     assert_eq!(repo.read("a.txt"), "worktree\n");
-    assert!(status(&repo.0, "main").unwrap().staged.is_empty());
+    assert!(status(&repo.0).unwrap().staged.is_empty());
     repo.act(GitAction::Stage, &["gone.txt"]).unwrap();
     assert_eq!(
-        entries(&status(&repo.0, "main").unwrap().staged),
+        entries(&status(&repo.0).unwrap().staged),
         [("gone.txt", "D")]
     );
     assert!(!repo.0.join("gone.txt").exists());
@@ -390,18 +390,18 @@ fn status_and_diffs_separate_index_worktree_and_untracked_paths() {
 fn unborn_branch_can_unstage_partial_content_without_changing_worktree() {
     let repo = Repository::new();
     repo.write("new.txt", "index\n");
-    let initial = status(&repo.0, "").unwrap();
+    let initial = status(&repo.0).unwrap();
     assert!(!initial.has_head);
     assert!(history(&repo.0).unwrap().is_empty());
     repo.act(GitAction::Stage, &["new.txt"]).unwrap();
     repo.write("new.txt", "latest worktree\n");
-    let partial = status(&repo.0, "").unwrap();
+    let partial = status(&repo.0).unwrap();
     assert_eq!(entries(&partial.staged), [("new.txt", "A")]);
     assert_eq!(entries(&partial.changes), [("new.txt", "M")]);
     assert!(diff(&repo.0, DiffScope::Staged, None, None).unwrap().files[0].new_file);
     repo.act(GitAction::Unstage, &["new.txt"]).unwrap();
     assert_eq!(repo.read("new.txt"), "latest worktree\n");
-    let value = status(&repo.0, "").unwrap();
+    let value = status(&repo.0).unwrap();
     assert!(value.staged.is_empty());
     assert_eq!(entries(&value.changes), [("new.txt", "?")]);
 }
@@ -448,17 +448,16 @@ fn commit_requires_reviewed_index_and_leaves_unstaged_content_untouched() {
     assert_eq!(repo.read("untracked.txt"), "keep\n");
     assert_eq!(repo.git(&["log", "-1", "--format=%s"]).trim(), "index only");
     assert_eq!(
-        entries(&status(&repo.0, "").unwrap().changes),
+        entries(&status(&repo.0).unwrap().changes),
         [("a.txt", "M"), ("untracked.txt", "?")]
     );
 }
 
 #[test]
-fn branch_comparison_and_commit_history_exclude_index_and_worktree() {
+fn commit_history_excludes_index_and_worktree() {
     let repo = Repository::new();
     repo.write("a.txt", "base\n");
     repo.commit("base");
-    let base = revision(&repo.0, "HEAD").unwrap();
     repo.git(&["checkout", "-qb", "feature"]);
     repo.write("a.txt", "committed\n");
     repo.commit("feature");
@@ -467,14 +466,14 @@ fn branch_comparison_and_commit_history_exclude_index_and_worktree() {
     repo.write("a.txt", "worktree\n");
     repo.write("untracked.txt", "local\n");
 
-    let comparison = diff(&repo.0, DiffScope::Compare, None, Some("main")).unwrap();
-    assert_eq!(comparison.base, base);
-    assert_eq!(comparison.files.len(), 1);
-    assert!(comparison.files[0].patch.contains("-base\n+committed"));
-    assert!(!comparison.files[0].dirty);
     let commits = history(&repo.0).unwrap();
     assert_eq!(commits.len(), 2);
     assert_eq!(commits[0].subject, "feature");
+    let latest = diff(&repo.0, DiffScope::Commit, None, Some(&commits[0].oid)).unwrap();
+    assert_eq!(latest.base, commits[1].oid);
+    assert_eq!(latest.files.len(), 1);
+    assert!(latest.files[0].patch.contains("-base\n+committed"));
+    assert!(!latest.files[0].dirty);
     let first = diff(&repo.0, DiffScope::Commit, None, Some(&commits[1].oid)).unwrap();
     assert_eq!(first.files.len(), 1);
     assert!(first.files[0].new_file);
@@ -516,7 +515,7 @@ fn publish_and_push_use_explicit_branch_despite_global_push_settings() {
     action(&repo.0, GitAction::Publish, &[], None, None, Some("origin")).unwrap();
     assert_eq!(run(&bare, &["tag", "--list"]).unwrap(), "");
     assert_eq!(
-        status(&repo.0, "main").unwrap().upstream.as_deref(),
+        status(&repo.0).unwrap().upstream.as_deref(),
         Some("origin/main")
     );
 
@@ -538,7 +537,7 @@ fn publish_and_push_use_explicit_branch_despite_global_push_settings() {
         "-m",
         "private tag",
     ]);
-    assert_eq!(status(&repo.0, "main").unwrap().ahead, 1);
+    assert_eq!(status(&repo.0).unwrap().ahead, 1);
     assert!(history(&repo.0).unwrap()[0].outgoing);
     repo.act(GitAction::Push, &[]).unwrap();
     assert_eq!(run(&bare, &["tag", "--list"]).unwrap(), "");
@@ -547,7 +546,7 @@ fn publish_and_push_use_explicit_branch_despite_global_push_settings() {
         revision(&repo.0, "HEAD").unwrap()
     );
     assert!(revision(&bare, "refs/heads/unrelated").is_err());
-    assert_eq!(status(&repo.0, "main").unwrap().ahead, 0);
+    assert_eq!(status(&repo.0).unwrap().ahead, 0);
     repo.write("a.txt", "uncommitted\n");
     assert_eq!(
         repo.act(GitAction::Pull, &[]).unwrap_err(),
@@ -563,7 +562,7 @@ fn paths_are_literal_and_cannot_escape_repository() {
         repo.write(path, "text\n");
     }
     repo.act(GitAction::Stage, &["*"]).unwrap();
-    assert_eq!(entries(&status(&repo.0, "").unwrap().staged), [("*", "A")]);
+    assert_eq!(entries(&status(&repo.0).unwrap().staged), [("*", "A")]);
     repo.act(GitAction::Stage, &[":(glob)*"]).unwrap();
     repo.act(GitAction::Stage, &["--all"]).unwrap();
     let staged = diff(&repo.0, DiffScope::Staged, Some(":(glob)*"), None).unwrap();
@@ -612,7 +611,7 @@ fn conflict_sources_keep_whitespace_and_resolution_refuses_stale_text() {
     repo.write("conflict.txt", "  ours  \n\n");
     repo.commit("ours");
     assert!(run(&repo.0, &["merge", "--no-edit", "other"]).is_err());
-    let value = status(&repo.0, "main").unwrap();
+    let value = status(&repo.0).unwrap();
     assert_eq!(entries(&value.conflicts), [("conflict.txt", "U")]);
     assert!(value.staged.is_empty());
     assert!(value.changes.is_empty());
@@ -635,7 +634,7 @@ fn conflict_sources_keep_whitespace_and_resolution_refuses_stale_text() {
     );
     assert_eq!(repo.read("conflict.txt"), "external edit\n");
     resolve(&repo.0, "conflict.txt", "external edit\n", "resolved\n").unwrap();
-    let value = status(&repo.0, "main").unwrap();
+    let value = status(&repo.0).unwrap();
     assert!(value.conflicts.is_empty());
     assert_eq!(entries(&value.staged), [("conflict.txt", "M")]);
     assert_eq!(repo.git(&["show", ":conflict.txt"]), "resolved\n");
@@ -656,7 +655,7 @@ fn keeping_ours_can_finish_merge_without_staged_file_changes() {
     repo.commit("ours");
     let ours = revision(&repo.0, "HEAD").unwrap();
     assert!(run(&repo.0, &["merge", "--no-edit", "other"]).is_err());
-    assert!(status(&repo.0, "main").unwrap().merging);
+    assert!(status(&repo.0).unwrap().merging);
     let conflict = conflict(&repo.0, "conflict.txt").unwrap();
     resolve(
         &repo.0,
@@ -665,7 +664,7 @@ fn keeping_ours_can_finish_merge_without_staged_file_changes() {
         conflict.ours.as_deref().unwrap(),
     )
     .unwrap();
-    let reviewed = status(&repo.0, "main").unwrap();
+    let reviewed = status(&repo.0).unwrap();
     assert!(reviewed.conflicts.is_empty());
     assert!(reviewed.staged.is_empty());
     assert!(reviewed.merging);
@@ -682,7 +681,7 @@ fn keeping_ours_can_finish_merge_without_staged_file_changes() {
         repo.git(&["log", "-1", "--format=%P"]).trim(),
         format!("{ours} {other}")
     );
-    assert!(!status(&repo.0, "main").unwrap().merging);
+    assert!(!status(&repo.0).unwrap().merging);
     assert_eq!(repo.read("conflict.txt"), "ours\n");
     assert!(repo.git(&["diff", "HEAD^", "HEAD"]).is_empty());
 }
@@ -727,7 +726,7 @@ fn discard_restores_the_index_version_and_removes_only_listed_untracked_files() 
     assert!(!repo.0.join("new.txt").exists());
     assert_eq!(repo.read("kept.txt"), "untracked\n");
     assert_eq!(repo.read("ignored.log"), "ignored\n");
-    let value = status(&repo.0, "main").unwrap();
+    let value = status(&repo.0).unwrap();
     assert_eq!(
         entries(&value.staged),
         [("a.txt", "M"), ("only-staged.txt", "M")]

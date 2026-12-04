@@ -1,4 +1,3 @@
-import { diffReview, type DiffReview } from "./diff-review";
 import { avatar, fileIcon, icon } from "../icons";
 import { t, tn } from "../../i18n";
 import type { Change, RepoDiff } from "../../types";
@@ -12,8 +11,6 @@ export type DiffSnapshot = {
   layout?: "unified" | "split";
   /// Sidebar navigation scrolls to the file without changing or redrawing the diff.
   focus?: string;
-  review?: DiffReview;
-  focusNote?: string;
   /// Choose the empty-state message.
   empty: string;
   /// Notify the caller when seen state changes so it can update the sidebar and tab.
@@ -21,6 +18,11 @@ export type DiffSnapshot = {
   /// Double-click opens the editable file; the caller translates repository paths into workspace paths.
   onOpen: (repo: string, path: string) => void;
 };
+
+// Reviewed marks follow the patch. Rendered headers also depend on the file status.
+function displayStamp(change: Change): string {
+  return `${stamp(change)}:${change.dirty}:${change.new_file}:${change.deleted}`;
+}
 
 /** Each reader owns caches, collapsed files and viewport observation. Review storage is injected. */
 export function diffView(review: {
@@ -49,19 +51,17 @@ export function diffView(review: {
   /// Rebuild only when patch signatures change; avoid repeatedly comparing large concatenated patches.
   function render(host: HTMLElement, view: DiffSnapshot) {
     const { id, repos } = view;
-    const identity = `${id}\0${view.layout ?? "unified"}\0${view.review?.scope ?? "read"}\0${view.review?.reference ?? ""}`;
+    const identity = `${id}\0${view.layout ?? "unified"}`;
     if (drawnId !== identity) {
       watcher?.disconnect();
       drawn.clear();
       drawnId = identity;
       signature = "";
     }
-    const sig = [id, ...repos.map((r) => r.name + r.files.map((c) => `${c.path}${stamp(c)}`).join(""))].join("\0");
+    const sig = [id, ...repos.map((r) => r.name + r.files.map((c) => `${c.path}${displayStamp(c)}`).join(""))].join("\0");
     if (sig !== signature || watched !== host) {
       const active = document.activeElement as HTMLElement | null;
       const focused = active && host.contains(active) ? active : null;
-      const editorSelection = focused instanceof HTMLTextAreaElement && focused.closest(".review-editor")
-        ? { start: focused.selectionStart, end: focused.selectionEnd, direction: focused.selectionDirection } : null;
       const focusedFile = focused?.closest<HTMLElement>(".dfile")?.dataset.key;
       const focusedControl = focused?.matches(".dseen") ? ".dseen" : focused?.matches(".dopen") ? ".dopen" : ".dtoggle";
       const top = host.scrollTop;
@@ -82,22 +82,12 @@ export function diffView(review: {
       if (focused?.isConnected) focused.focus({ preventScroll: true });
       else if (focusedFile) {
         const target = host.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusedFile)}"]`);
-        // Mount a rebuilt active editor before restoring its caret; other files stay lazy.
-        if (target && editorSelection) filler.get(target)?.();
-        const editor = editorSelection ? target?.querySelector<HTMLTextAreaElement>(".review-editor textarea") : null;
-        if (editor && editorSelection) {
-          editor.focus({ preventScroll: true });
-          editor.setSelectionRange(editorSelection.start, editorSelection.end, editorSelection.direction);
-        } else target?.querySelector<HTMLElement>(focusedControl)?.focus({ preventScroll: true });
+        target?.querySelector<HTMLElement>(focusedControl)?.focus({ preventScroll: true });
       }
+    } else {
+      for (const file of drawn.values()) file.sync(view);
     }
-    // Notes can change while every patch signature remains identical.
-    for (const file of drawn.values()) file.sync(view);
     if (view.focus) scrollTo(host, view.focus);
-    if (view.focusNote) {
-      const note = host.querySelector<HTMLElement>(`[data-note="${CSS.escape(view.focusNote)}"]`);
-      if (note) { host.scrollTop += note.getBoundingClientRect().top - host.getBoundingClientRect().top - 60; note.querySelector<HTMLElement>("button")?.focus({ preventScroll: true }); }
-    }
   }
 
   /* DiffSnapshotport rendering. */
@@ -199,7 +189,7 @@ export function diffView(review: {
   function files(view: DiffSnapshot, r: RepoDiff): HTMLElement[] {
     return r.files.map((c) => {
       const k = key(r.name, c.path);
-      const mark = stamp(c);
+      const mark = displayStamp(c);
       const old = drawn.get(k);
       if (old?.stamp === mark) {
         old.sync(view);
@@ -287,7 +277,6 @@ export function diffView(review: {
       full = true;
       body.style.minHeight = "";
       body.append(...lines(change, layout));
-      annotations.mount();
       watcher?.unobserve(box);
     };
     body.style.minHeight = rowCount(change.patch, layout) * ROW_H + "px";
@@ -301,18 +290,16 @@ export function diffView(review: {
     };
     // Preserve double-click navigation without triggering a second action on review or open controls.
     head.addEventListener("dblclick", event => {
-      if (!change.deleted && !(event.target as Element).closest(".dopen, .ui-check, .review-file")) currentDiffSnapshot.onOpen(repo, change.path);
+      if (!change.deleted && !(event.target as Element).closest(".dopen, .ui-check")) currentDiffSnapshot.onOpen(repo, change.path);
     });
     head.append(fold, stats, open, seen.label);
-    const annotations = diffReview(body, head, repo, change, () => currentDiffSnapshot.review);
     box.append(head, body);
-    annotations.sync();
     paintSeen();
     glyph();
     return {
       el: box,
       sync: next => {
-        currentDiffSnapshot = next; paintSeen(); glyph(); annotations.sync();
+        currentDiffSnapshot = next; paintSeen(); glyph();
         // A new host replaces the observer. Observe again to mount reopened visible files while retaining lazy rendering offscreen.
         if (!full) { watcher?.unobserve(box); watcher?.observe(box); }
       },
@@ -335,28 +322,9 @@ export function diffView(review: {
       return [el];
     }
     const all = rows(change.patch), visible = all.slice(0, MAX_ROWS);
-    const indexes = new Map(visible.map((r, i) => [r, i]));
     const out = layout === "split"
-      ? splitRows(visible).map(r => {
-        const el = splitRow(r, change.path);
-        if (r.kind === "line") for (const side of ["before", "after"] as const) {
-          const value = r[side]; if (!value) continue;
-          const index = indexes.get(value)!;
-          el.dataset[side === "before" ? "reviewBefore" : "reviewAfter"] = String(index);
-          const cell = el.querySelector<HTMLElement>(`.dno.${side}`)!;
-          cell.dataset.reviewIndex = String(index); cell.dataset.reviewSide = side;
-        }
-        return el;
-      })
-      : visible.map((r, index) => {
-        const el = row(r, change.path);
-        if (r.kind !== "hunk") {
-          el.dataset.reviewBoth = String(index);
-          const cell = el.querySelector<HTMLElement>(r.after === null ? ".dno.before" : ".dno.after")!;
-          cell.dataset.reviewIndex = String(index); cell.dataset.reviewSide = "both";
-        }
-        return el;
-      });
+      ? splitRows(visible).map(r => splitRow(r, change.path))
+      : visible.map(r => row(r, change.path));
     if (all.length > MAX_ROWS) {
       const el = document.createElement("div");
       el.className = "dnote";

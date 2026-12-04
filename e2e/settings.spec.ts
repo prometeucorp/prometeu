@@ -107,21 +107,21 @@ test("@webkit resource gallery preserves keyboard focus and compact geometry wit
 });
 
 // Reusable rows combine multiple independent controls. Exercise their actual browser focus
-// and narrow layout outside a feature, then verify the second production consumer uses them.
+// and narrow layout in the component gallery.
 test("@webkit desktop components compose independent controls and restore menu focus", async ({ page }) => {
   await page.goto("/design-system.html#components-preview");
   expect(await page.evaluate(() => "__TAURI_INTERNALS__" in window)).toBe(false);
   const preview = page.locator("#components-preview");
   const search = preview.getByRole("searchbox", { name: "Search examples…" });
-  await search.fill("assistant");
+  await search.fill("toolkit");
   await expect(preview.locator(".desktop-item")).toHaveCount(1);
-  const more = preview.getByRole("button", { name: "More options · Review assistant", exact: true });
+  const more = preview.getByRole("button", { name: "More options · Developer toolkit", exact: true });
   await more.press("ArrowDown"); await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Remove", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();
   await preview.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(preview.getByRole("status").last()).toContainText("Review assistant");
+  await expect(preview.getByRole("status").last()).toContainText("Developer toolkit");
   const choice = preview.getByRole("button", { name: "Example state" });
   await choice.click(); await page.getByRole("menuitemcheckbox", { name: "Operation in progress", exact: true }).click();
   await expect(more).toBeDisabled();
@@ -138,18 +138,4 @@ test("@webkit desktop components compose independent controls and restore menu f
   expect(copy.width).toBeGreaterThan(100);
   expect(controls.x).toBeGreaterThan(copy.x + copy.width);
   expect(controls.x + controls.width).toBeLessThan(460);
-
-  await page.setViewportSize({ width: 900, height: 800 });
-  await page.goto("/");
-  // Initial navigation must finish before Settings can remain the active screen.
-  await expect(page.locator("#deskView")).toBeVisible();
-  await page.locator("#settings").click();
-  await page.locator(".setnavitem").getByText("Actions", { exact: true }).click();
-  const profile = page.locator(".action-profile.desktop-item").first();
-  const trigger = profile.locator(".desktop-overflow");
-  await trigger.press("ArrowDown"); await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("menuitem", { name: "Remove", exact: true })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
-  expect(await profile.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
 });

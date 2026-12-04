@@ -71,5 +71,5 @@ person.
 - Rust `agents::catalog::tests`: protocol parsing, pages, errors and cleanup.
 - `src/agents.test.ts`, `src/model-choice.test.ts`: race conditions, how new the
   data is, identity and migration.
-- `e2e/model-picker.spec.ts`, `e2e/search-picker.spec.ts`, `e2e/actions.spec.ts`:
+- `e2e/model-picker.spec.ts`, `e2e/search-picker.spec.ts`:
   large catalogs, keyboard, favorites, dialogs and saved selections from before.

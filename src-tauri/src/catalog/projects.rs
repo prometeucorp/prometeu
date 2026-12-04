@@ -1,5 +1,5 @@
 use super::*;
-use crate::state::Project;
+use crate::state::{publish, Project};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 

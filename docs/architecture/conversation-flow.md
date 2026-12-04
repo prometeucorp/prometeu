@@ -47,7 +47,7 @@ gives the order and failure rules.
 
 A tab can override the agent, the model and the effort of the workspace. Usual
 tabs get their tools from the global, trusted project and workspace layers for
-the provider that the tab uses. [Tasks](../contracts/actions.md) keep a resolved copy
+the provider that the tab uses. Task conversations from previous versions keep a resolved copy
 of the profile, with the tools, the instructions and the permissions.
 
 The adapters prepare the tools at the edge:
@@ -175,7 +175,7 @@ These menus open the shared product controls when the person wants them:
 - The context menus of the tabs.
 - The menus in the desk headers.
 
-MCP, plugins, skills, actions, context, dictation and remote access keep their
+MCP, plugins, skills, context, dictation and remote access keep their
 current owners. Quotation and manual resume use those menus when they are
 available. If the owner must answer a collaboration notice, the notice stays in
 view adjacent to the terminal. The tools dialog does not hide it.
@@ -206,7 +206,7 @@ text goes into the stage, and Prometeu does not send it.
 
 When a person selects, drops or pastes files into a native conversation,
 Prometeu puts their paths directly into the native prompt without Enter.
-Browser context, review notes and text previews stay in the tools dialog until
+Browser context and text previews stay in the tools dialog until
 the person clicks **Insert into terminal**. The composer of the CLI is the only
 local message input that a person can edit.
 
@@ -221,10 +221,7 @@ After each satisfactory file write, Prometeu removes that file before it goes to
 the next file. Thus, if one file has a failure, Prometeu does not put the satisfactory files
 in again. A satisfactory insertion removes only the captured context. It keeps
 additions that occur at the same time. A file drop that comes late continues to belong
-to its initial tab. Prometeu marks review notes as sent only when the
-canonical user content agrees with the captured review envelope. A paste alone
-does not send a review. This acknowledgment uses the current lifetime of the
-in-memory draft.
+to its initial tab.
 
 Quotations from the native screen contain text without an invented transcript
 anchor. When a person opens a comment anchor on a local terminal tab, the focus

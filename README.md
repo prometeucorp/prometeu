@@ -36,10 +36,10 @@ Run Claude Code, Codex, Cursor CLI and Antigravity agents in parallel — each i
   shows conversations side by side. Delegated work goes into one level of
   sub-workspaces. Each sub-workspace has one conversation and the icon of its
   provider.
-- **Visual Git review:** unified diffs or side-by-side diffs, review notes, staging,
+- **Visual Git review:** unified diffs or side-by-side diffs, staging,
   commits, history and the repair of merge conflicts.
 - **Built-in tools:** an editor, a terminal, a browser preview, MCP servers,
-  plugins, skills and actions that you can use again.
+  plugins and skills.
 - **Terminal sessions:** shells in the sidebar that do not have a project or a
   workspace. A shell starts in your home folder or in a folder that you select.
   The shells stay after the app starts again (macOS and Linux).
@@ -147,7 +147,6 @@ The terminal fills the area of the conversation. No controls float above its
 output. Change the model and the effort in the native CLI. The menu at the right
 of the central tab bar shows these controls of Prometeu:
 
-- actions
 - MCP
 - plugins
 - skills
@@ -162,8 +161,7 @@ the desk. Prometeu continues to show the collaboration notices that you must
 answer.
 
 Select, drop or paste files to put their paths directly into the native prompt.
-This operation does not send the prompt. The browser context and the review
-notes stay available in the tools dialog for **Insert into terminal**. Edit and
+This operation does not send the prompt. The browser context stays available in the tools dialog for **Insert into terminal**. Edit and
 send the message in the input of the provider.
 
 Checks on the macOS Tauri app show that native responses, canonical history and

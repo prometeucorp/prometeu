@@ -35,13 +35,13 @@ const disabled = ui.button(t("ui.disabled"), () => {}); disabled.disabled = true
 buttons.append(ui.button(t("actions.save"), () => {}, "pri"), ui.button(t("actions.cancel"), () => {}), ui.button(t("actions.edit"), () => {}, "ghost"), disabled);
 section(t("ui.buttons"), buttons);
 
-const name = ui.input("Code review");
+const name = ui.input("Web app");
 const provider = ui.select("claude", [["claude", "Claude"], ["codex", "Codex"]]);
 const unavailable = ui.select("", [["", t("actions.default")]]); unavailable.control.disabled = true;
 const invalid = ui.input(); invalid.setAttribute("aria-invalid", "true");
-const invalidField = ui.field(t("actions.commandName"), invalid, t("ui.errorExample"));
+const invalidField = ui.field(t("projects.name"), invalid, t("ui.errorExample"));
 invalidField.querySelector(".ui-hint")!.classList.add("ui-error");
-section(t("ui.fields"), ui.field(t("actions.name"), name), ui.field(t("actions.provider"), provider.control), ui.field(t("ui.disabled"), unavailable.control), invalidField,
+section(t("ui.fields"), ui.field(t("projects.name"), name), ui.field(t("history.provider"), provider.control), ui.field(t("ui.disabled"), unavailable.control), invalidField,
   ui.field(t("actions.instructions"), ui.input("", true)), ui.checkbox(t("actions.inherit"), true).label);
 
 const disclosure = ui.disclosure(t("actions.tools"), ui.checkbox(t("actions.inherit"), true).label);
@@ -50,12 +50,12 @@ section(t("notifications.title"), ui.toggle(t("notifications.enabled"), true).la
   ui.radio(t("notifications.notch"), "gallery-notification-style", "notch", false).label);
 const badge = ui.button(t("actions.title"), () => {
   const at = badge.getBoundingClientRect();
-  menu.openAt({ x: at.left, y: at.bottom + 4 }, [{ label: "/review", badge: t("actions.origin"), hint: t("actions.agent"), run: () => {} }]);
+  menu.openAt({ x: at.left, y: at.bottom + 4 }, [{ label: "/compact", badge: "Claude", hint: t("chat.cmd.compact"), run: () => {} }]);
 });
-section(t("ui.containers"), disclosure, badge, ui.button(t("actions.profileEditor"), () => {
+section(t("ui.containers"), disclosure, badge, ui.button(t("projects.title"), () => {
   const simulate = ui.checkbox(t("ui.simulateError"), false);
   const dialog = ui.formDialog({
-    title: t("actions.profileEditor"), save: t("actions.save"), cancel: t("actions.cancel"),
+    title: t("projects.title"), save: t("actions.save"), cancel: t("actions.cancel"),
     error: cause => String(cause instanceof Error ? cause.message : cause),
     submit: async () => {
       await new Promise(resolve => setTimeout(resolve, 500));
@@ -64,7 +64,7 @@ section(t("ui.containers"), disclosure, badge, ui.button(t("actions.profileEdito
   });
   const required = ui.input(); required.required = true;
   const model = ui.select("claude", [["claude", "Claude"], ["codex", "Codex"]]);
-  dialog.body.append(ui.field(t("actions.name"), required), ui.field(t("actions.provider"), model.control), simulate.label);
+  dialog.body.append(ui.field(t("projects.name"), required), ui.field(t("history.provider"), model.control), simulate.label);
   dialog.open();
 }));
 

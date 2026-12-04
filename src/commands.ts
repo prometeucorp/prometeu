@@ -1,10 +1,6 @@
 import * as menu from "./menu";
 import type { Command } from "./timeline";
 
-export type Suggestion = Command & { badge?: string };
-
-/// Render slash-command completion from commands discovered by the backend and retained by Timeline.
-
 /// Match the slash prefix up to the cursor, excluding arguments and paths such as /Users/x.
 export function typing(text: string, cut: number): { query: string } | null {
   const m = /^\/([^\s/]*)$/.exec(text.slice(0, cut));
@@ -31,7 +27,7 @@ export function brief(description: string, max = 72): string {
 let picking: { first: () => void; exact: boolean } | null = null;
 
 /// Refresh completion while the slash prefix is present; return ownership so paths.ts can handle other input.
-export function typed(area: HTMLTextAreaElement, all: Suggestion[], onChange: () => void, onSelect?: (name: string) => boolean): boolean {
+export function typed(area: HTMLTextAreaElement, all: Command[], onChange: () => void): boolean {
   const at = typing(area.value, area.selectionStart);
   const list = at ? matches(at.query, all) : [];
   if (!at || !list.length) {
@@ -40,7 +36,6 @@ export function typed(area: HTMLTextAreaElement, all: Suggestion[], onChange: ()
   }
   const put = (name: string) => {
     picking = null;
-    if (onSelect?.(name)) return;
     // Replace the typed command prefix and append a space for arguments.
     const cut = area.selectionStart;
     area.value = `/${name} ${area.value.slice(cut)}`;
@@ -51,7 +46,7 @@ export function typed(area: HTMLTextAreaElement, all: Suggestion[], onChange: ()
   const box = area.getBoundingClientRect();
   menu.openAt(
     { anchor: area, x: box.left, y: box.top - 4, above: true },
-    list.map((c) => ({ label: `/${c.name}`, track: "command.select", badge: c.badge, hint: brief(c.description), run: () => put(c.name) })),
+    list.map((c) => ({ label: `/${c.name}`, track: "command.select", hint: brief(c.description), run: () => put(c.name) })),
     "cmds",
   );
   picking = { first: () => put(list[0].name), exact: list.some((c) => c.name.toLowerCase() === at.query.toLowerCase()) };

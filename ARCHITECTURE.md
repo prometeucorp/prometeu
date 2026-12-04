@@ -161,14 +161,13 @@ gallery and the dependency rules.
 
 Settings / Resources also shows a view of data and callbacks in
 `src/components/resource-view.ts`. The desktop and its isolated gallery share
-this view. Resources and Actions compose headers, rows, toolbars, menus and
+this view. Resources pages compose headers, rows, toolbars, menus and
 feedback from `src/components/compositions.ts`. These parts are for use in many
 screens. Chat and Git also use components in `src/components/`. The manifest of
 this folder connects the APIs, the stories and the code that calls them. The gallery
 shows these same components in states that have an address.
 
-Chat keeps the transport and the drafts. Git keeps the operations and the
-storage of reviews. The diff reader owns the caches and the observation of the
+Chat keeps the transport and the drafts. Git keeps the operations and local read marks. The diff reader owns the caches and the observation of the
 viewport for each instance. The Hub operations stay with their current owners.
 See the [presentation contract](docs/contracts/desktop-presentation.md).
 
@@ -238,16 +237,6 @@ internal delegations as one level of sub-workspaces. Each delegation reserves
 its initial conversation
 ([ADR 0099](docs/decisions/0099-sub-workspaces.md)). See the [contract](docs/contracts/embedded-mcp.md)
 and [ADR 0049](docs/decisions/0049-embedded-delegation-mcp.md).
-
-## Reusable actions
-
-`actions.rs` keeps the commands, the profiles and the runs on top of current
-sessions. `actions.ts` finds the entries for the chat and the menu.
-`action-settings.ts` edits the registry. An action is complete when its
-conversation turn is complete. Actions do not monitor a PR automatically. They do
-not resume the session when GitHub changes occur. See the
-[contract](docs/contracts/actions.md) and
-[ADR 0009](docs/decisions/0009-reusable-actions.md).
 
 ## State and persistence
 
@@ -404,7 +393,6 @@ All the rules and the current state of each rule are in
 | session coordination | `src-tauri/crates/core/src/session.rs` and `session/` (policies), `src-tauri/src/chat/host.rs` (desktop effects) |
 | workspace tool selection | `src-tauri/crates/core/src/workspace_tools.rs` (use case), `src-tauri/src/session.rs` (Tauri commands) |
 | workspace archive/restore | `src-tauri/crates/core/src/workspace_lifecycle.rs` (changes of state and decisions to stop), `src-tauri/src/session.rs` (scripts, processes, publication and telemetry) |
-| Local diff review | `src/review-comments.ts` (rules), `src/review-store.ts` (local storage), `src/workspace-review.ts` (coordination), `src/review-context.ts` (text contract). See [review notes](docs/contracts/diff-review.md) |
 | Git and files | `src/workspace-changes.ts`, `src/changes-menu.ts`, `src/file-menu.ts`, `src/diff.ts`, `src/viewer.ts`, `src/find.ts`, `src/quick-open.ts`, `src/csv.ts`, `src-tauri/src/session/find.rs`, `src-tauri/src/session/git.rs`, `src-tauri/src/session/diff.rs`, `src-tauri/src/session/files.rs` |
 | MCP and plugins | `src/mcp.ts`, `src/plugins.ts`, `src-tauri/src/mcp.rs`, `src-tauri/src/plugins.rs`, `docs/contracts/plugin-marketplace.md` |
 | collaboration | shells `src/team.ts` (desktop) and `src/mobile/` (browser, bundle for the Cloud). Core: `src/team-member.ts`, `src/team-ports.ts`. Features: `src/team-owner.ts`, `src/team-viewer.ts`, `src/team-comments.ts`. Transport and rights: `src/team-transport.ts`, `src/team-control.ts`, `src/team-rights.ts`, `relay/src/` |

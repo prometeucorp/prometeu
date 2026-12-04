@@ -27,7 +27,9 @@ also contain many independent repositories.
 
 ## Decision
 
-Use the second option. The interface stages and commits for each repository.
+Use the second option for the index, worktree and conflicts. The desktop shows
+commit history. Manual comparisons between branches use the Git CLI.
+The interface stages and commits for each repository.
 It keeps a local commit and a push as two different operations. The backend
 finds the paths from the workspace, and it owns the Git operations. The
 presentation does not run shell commands. The new commands use

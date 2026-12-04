@@ -52,23 +52,17 @@
 .git-filter { display: flex; align-items: center; gap: 5px; padding: 10px 12px 6px; }
 .git-filter input { min-width: 0; width: 100%; min-height: 28px; font-size: 12px; }
 .git-filter input::-webkit-search-cancel-button { display: none; }
-.git-panel > .git-history-list, .git-panel > .git-comparison-files { flex: 1; min-height: 0; overflow: auto; padding: 6px; }
-.git-history-list > .git-hint, .git-comparison-files > .git-hint { padding: 0 8px; }
-.git-comparison-files > button { width: 100%; padding: 8px; overflow: hidden; text-overflow: ellipsis; display: block; }
+.git-panel > .git-history-list { flex: 1; min-height: 0; overflow: auto; padding: 6px; }
+.git-history-list > .git-hint { padding: 0 8px; }
 .git-error { color: var(--err); padding: 12px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .git-content { padding-bottom: 0; }
 .git-content:has(.git-review-list) { display: flex; flex-direction: column; overflow: hidden; }
 .git-review-list { min-height: 0; flex: 1; }
 .git-review-scope { padding: 7px 12px; color: var(--fg-3); font-size: 11px; border-top: 1px solid var(--line); flex: none; }
 .git-page { padding: 12px; }
-.git-search, .git-base { font: 12px var(--mono); }
-.git-search { width: 100%; margin-bottom: 15px; }
-.git-base { max-width: 180px; min-width: 60px; padding: 4px 7px; }
+.git-search { font: 12px var(--mono); width: 100%; margin-bottom: 15px; }
 #dcrumb { flex: 1 1 auto; min-width: 100px; gap: 8px; height: auto; min-height: 28px; border: 0; padding: 0; font-size: 12px; }
 #dcrumb > .nm { flex: 1; }
-#dcrumb button { flex: none; font-size: 11px; }
-#dcrumb:has(.git-base) { flex: 1 0 auto; max-width: 100%; }
-#dcrumb .git-base { flex: 0 1 160px; width: 160px; min-width: 120px; }
 .diffview .vbar { flex-wrap: wrap; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 #dlayout { display: flex; align-items: center; flex: none; padding: 2px; background: var(--bg-raised); border-radius: var(--r); }
 #dlayout button, #dnext button { min-height: 26px; height: 26px; padding: 0 7px; font-size: 11px; }

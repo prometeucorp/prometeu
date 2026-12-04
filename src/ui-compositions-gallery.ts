@@ -3,14 +3,14 @@ import { h } from "./util";
 import { button, input, field, select } from "./ui";
 import { sectionHeader, toolbar, itemRow, overflowAction, listState, type ListState } from "./components/compositions";
 
-/** Independent building blocks with local callbacks; no resource or Actions adapters. */
+/** Independent building blocks with local callbacks. */
 export function compositionExamples(initialState = "ready") {
   const root = h("section", "ui-gallery-section composition-example"); root.id = "components-preview";
   root.append(h("h2", "", t("ui.compositionPreview")));
   const feedback = h("p", "ui-hint"); feedback.setAttribute("role", "status");
   const report = (name: string) => { feedback.textContent = t("ui.resourceAction", { name }); };
-  const heading = sectionHeader({ title: t("actions.commands"), count: 2,
-    description: t("actions.intro"), actions: [button(t("actions.newCommand"), () => report(t("actions.newCommand")))],
+  const heading = sectionHeader({ title: t("projects.title"), count: 2,
+    description: t("projects.intro"), actions: [button(t("projects.add"), () => report(t("projects.add")))],
   });
   const query = input(""); query.type = "search"; query.setAttribute("aria-label", t("ui.componentSearch"));
   query.placeholder = t("ui.componentSearch");
@@ -24,12 +24,12 @@ export function compositionExamples(initialState = "ready") {
         state.value = "ready"; paint(); query.focus();
       } } }
       : state.value === "loading" ? { kind: "loading", text: t("settings.resourceLoading") }
-      : state.value === "empty" ? { kind: "empty", text: t("actions.noCommands") } : { kind: "ready" };
+      : state.value === "empty" ? { kind: "empty", text: t("projects.empty") } : { kind: "ready" };
     content.replaceChildren(listState(message));
     content.setAttribute("aria-busy", String(state.value === "loading"));
     if (message.kind !== "ready") return;
-    const examples = [{ title: "/review", description: "Review changes before merging", glyph: "terminal" as const },
-      { title: "Review assistant", description: "An independent example assembled from the same reusable components", glyph: "eye" as const }];
+    const examples = [{ title: "Web app", description: "Frontend project", glyph: "folder" as const },
+      { title: "Developer toolkit", description: "An independent example assembled from the same reusable components", glyph: "eye" as const }];
     const matches = examples.filter(item => `${item.title} ${item.description}`.toLowerCase().includes(query.value.toLowerCase()));
     for (const item of matches) {
       const busy = state.value === "busy";

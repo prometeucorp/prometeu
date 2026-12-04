@@ -179,9 +179,9 @@ target do not change. The board, IPC and the relay do not get a parent field.
 Sub-workspaces use one sidebar row with the status, the provider and the title.
 Their branch and model stay in the tooltip. Their conversation view has a link
 to the primary workspace. Each delegated workspace accepts only its initial
-conversation. `new_tab` and the agent `action_start` return
+conversation. `new_tab` returns
 `err.session.delegated`. This also applies during the preparation and when the
-owner is external or is not there. Prompt actions and usual input continue to
+owner is external or is not there. Usual input continues to
 use the current conversation. Requests to configure workspace scripts also use
 that conversation. A person can continue to see and use the previous extra tabs,
 but they cannot become larger groups. File, Changes, browser and terminal tabs

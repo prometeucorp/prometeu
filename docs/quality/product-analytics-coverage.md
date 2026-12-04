@@ -34,14 +34,12 @@ token, which the code author writes.
 | Usage/context tools | Summary and quota views. Named compact, report and new-conversation controls. No automatic usage updates. |
 | File tree/Quick Open | An explicit file open that is satisfactory. Named folder and file rows, palette, contextual actions. |
 | File viewing/editing | A file open or save that is satisfactory. An explicit open of the find bar. The format is a closed category. |
-| Git changes/history | The start of a diff or comparison and completed changes. Named stage, diff, history and conflict controls. |
-| Review notes | The storage of notes and the local batch submission. Named note, summary and send controls. |
+| Git changes/history | The start of a diff and completed changes. Named stage, diff, history and conflict controls. |
 | Terminal/Run | A new PTY and the start or explicit stop of a script. A connection to a current terminal is not in the count of new PTYs. |
 | Browser preview | Open, capture and the attachment of inspected context. Only Prometeu controls, not the content of the inspected page. |
 | Dictation | The start of recognition and the first final insertion for each session. No transcription content. |
 | MCP setup | Explicit resource setup, authentication, check, discovery and selection. Configuration is not a call. |
 | Plugins/skills | Install, save, update, remove, catalog actions and selection. Plugin generation means that the job is accepted. |
-| Actions | Prompt expansion or agent launch, and configuration changes. No custom names. |
 | Integration setup | Explicit setup actions for Linear, GitHub and Cloud. Refer to the contract for the authentication limits. |
 | Issues/PRs | Claim, open from the source or from a current workspace, and launcher preparation. The creation of a workspace stays a different event. |
 | Notification inbox | Explicit read, open and navigation actions. No arrivals and no background fetches. |
@@ -127,10 +125,7 @@ These permanent tests apply:
   restoration. The browser scenario for the first run also examines the accept
   and decline buttons and Escape. It also examines the protection against a
   close during a pending save, retries after a save failure and reloads.
-- [`src/actions.test.ts`](../../src/actions.test.ts),
-  [`src/workspace-review.test.ts`](../../src/workspace-review.test.ts),
-  [`src/voice.test.ts`](../../src/voice.test.ts): the acceptance of an action,
-  the storage of a review and the final insertion of dictation.
+- [`src/voice.test.ts`](../../src/voice.test.ts): the final insertion of dictation.
 - [`src/telemetry-settings.test.ts`](../../src/telemetry-settings.test.ts),
   [`src/update.test.ts`](../../src/update.test.ts),
   [`src/team-organizations.test.ts`](../../src/team-organizations.test.ts):

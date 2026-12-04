@@ -31,7 +31,6 @@
       "button"
     ],
     "consumers": [
-      "src/action-settings.ts",
       "src/conversation-view.ts",
       "src/workspace-changes.ts"
     ],
@@ -52,7 +51,7 @@
       "passwordToggle"
     ],
     "consumers": [
-      "src/action-settings.ts"
+      "src/catalog.ts"
     ],
     "states": [
       "default",
@@ -90,8 +89,7 @@
       "menuButton"
     ],
     "consumers": [
-      "src/model-picker.ts",
-      "src/action-settings.ts"
+      "src/model-picker.ts"
     ],
     "states": [
       "default",
@@ -108,7 +106,7 @@
       "confirmDialog"
     ],
     "consumers": [
-      "src/action-settings.ts"
+      "src/accounts.ts"
     ],
     "states": [
       "default",
@@ -128,7 +126,7 @@
       "avatar"
     ],
     "consumers": [
-      "src/action-settings.ts"
+      "src/accounts.ts"
     ],
     "states": [
       "default",
@@ -188,7 +186,6 @@
       "listState"
     ],
     "consumers": [
-      "src/action-settings.ts",
       "src/components/resource-view.ts",
       "src/conversation-view.ts",
       "src/issues.ts",
@@ -447,28 +444,7 @@
       "split",
       "empty",
       "binary",
-      "two-instances",
-      "review"
-    ]
-  },
-  {
-    "id": "review-note",
-    "name": "reviewNote · reviewEditor",
-    "source": "src/components/git/review-note.ts",
-    "exports": [
-      "reviewNote",
-      "reviewEditor"
-    ],
-    "consumers": [
-      "src/workspace-review.ts",
-      "src/components/git/diff-review.ts"
-    ],
-    "states": [
-      "draft",
-      "editor",
-      "changed",
-      "detached",
-      "resolved"
+      "two-instances"
     ]
   },
   {
@@ -479,26 +455,10 @@
       "reviewContextChip"
     ],
     "consumers": [
-      "src/chat.ts",
-      "src/mobile/view.ts"
+      "src/components/chat/content.ts"
     ],
     "states": [
       "default"
-    ]
-  },
-  {
-    "id": "review-summary",
-    "name": "reviewSummary",
-    "source": "src/components/git/review-summary.ts",
-    "exports": [
-      "reviewSummary"
-    ],
-    "consumers": [
-      "src/workspace-review.ts"
-    ],
-    "states": [
-      "default",
-      "empty"
     ]
   }
 ]

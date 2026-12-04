@@ -84,4 +84,3 @@ and the content that goes to the service do not change.
 - [Rails adapter](../../packages/design-system/rails/prometeu_design_system.rb).
 - [Standalone gallery](../../packages/design-system/index.html).
 - [Behavior tests](../../e2e/design-system.spec.ts).
-- [Screen compatibility](../../e2e/actions.spec.ts).

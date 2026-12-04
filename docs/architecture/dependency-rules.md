@@ -36,9 +36,8 @@ small steps.
    has.
 4. The backend changes the stored state. Then the `board` event publishes the
    state again.
-5. The presentation stores two items: the local Git read marks and the
-   [review notes](../contracts/diff-review.md). These items do not obey rule 4. Their storage adapters
-   stay out of the components.
+5. The presentation stores local Git read marks. The storage adapter stays
+   outside the components.
 6. Only the backend accesses the filesystem, Git and processes.
 7. The side that owns the authority validates remote input again.
 8. Backend errors go through IPC as codes and data. The frontend translates
@@ -228,8 +227,7 @@ uses the TypeScript parser that the builds install.
   `process` or `console`. This rule applies to these modules and to their
   runtime dependencies:
   - `timeline.ts`.
-  - The review rules and message codecs: `review-comments.ts`,
-    `review-context.ts` and `message-context.ts`.
+  - The message codecs `review-context.ts` and `message-context.ts`.
   - The relay `logic.ts` and the relay `protocol.ts`.
   - The browser modules of terminal-state.
 - An import path that the code calculates, or a relative source import that does not resolve

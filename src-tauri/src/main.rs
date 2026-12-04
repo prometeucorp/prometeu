@@ -281,8 +281,6 @@ fn main() {
             island::island_current,
             island::island_resize,
             island::island_open,
-            actions::actions_save,
-            actions::action_start,
             i18n::set_lang,
             agents::agents,
             agents::agent_models,

@@ -148,8 +148,7 @@ database again. Test tokens from the prototype must connect again. Rails forms w
 replaced the internal routes of the site. The desktop did not use those routes.
 See [ADR 0015](../decisions/0015-cloud-rails.md).
 
-At this time, the account is the repository of the catalog of plugins, MCP servers and
-Actions. See [`cloud-catalog.md`](cloud-catalog.md). Transcripts in the cloud
+The account stores the catalog of plugins, MCP servers, skills and Git projects. See [`cloud-catalog.md`](cloud-catalog.md). Transcripts in the cloud
 are not part of this stage. Collaboration uses [E2EE v4](relay-v4.md), which is
 different from the account credential. Organizations use the account identity
 to authorize the collaboration in the relay. See the

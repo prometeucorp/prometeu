@@ -48,9 +48,6 @@
 .notification-settings.compact > .notification-feedback { min-height: 0; margin: 0 18px; }
 .notification-settings.compact > .notification-feedback:not(:empty) { margin-bottom: 14px; }
 .notification-settings.compact .notification-section:first-child { padding-top: 6px; }
-.settings .actions-intro { display: none; }
-.settings .action-section:first-of-type { margin-top: 0; }
-.settings .action-card { background: var(--bg-side); }
 @container (max-width: 680px) {
   .notification-settings.compact .notification-layout { grid-template-columns: minmax(0, 1fr); }
 }

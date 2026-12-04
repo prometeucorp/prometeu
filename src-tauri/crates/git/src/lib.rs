@@ -157,7 +157,7 @@ fn raw_slots() -> &'static Mutex<HashMap<PathBuf, Arc<Slot<String>>>> {
     SLOTS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-type StatusSlots = Mutex<HashMap<(PathBuf, String), Arc<Slot<GitStatus>>>>;
+type StatusSlots = Mutex<HashMap<PathBuf, Arc<Slot<GitStatus>>>>;
 
 fn status_slots() -> &'static StatusSlots {
     static SLOTS: OnceLock<StatusSlots> = OnceLock::new();
@@ -180,15 +180,14 @@ fn raw_status(root: &Path) -> Result<String, String> {
     raw_slot(root).read(PORCELAIN_TTL, || run(root, &PORCELAIN))
 }
 
-fn cached_status(root: &Path, base: &str) -> Result<GitStatus, String> {
-    let key = (cache_key(root), base.to_string());
-    slot(status_slots(), key, STATUS_TTL).read(STATUS_TTL, || {
+fn cached_status(root: &Path) -> Result<GitStatus, String> {
+    slot(status_slots(), cache_key(root), STATUS_TTL).read(STATUS_TTL, || {
         // The commit token must describe the listed files, so Changes reads its own porcelain
         // inside the fingerprint bracket and never reuses an older Files scan. Files marks may
         // reuse this snapshot instead.
         let raw = raw_slot(root);
         let generation = raw.generation();
-        status_with(root, base, || {
+        status_with(root, || {
             let text = run(root, &PORCELAIN)?;
             raw.offer(generation, text.clone());
             Ok(text)
@@ -203,7 +202,7 @@ pub fn invalidate_path(path: &Path) {
             slot.invalidate();
         }
     }
-    for ((root, _), slot) in lock(status_slots()).iter() {
+    for (root, slot) in lock(status_slots()).iter() {
         if path.starts_with(root) || root.starts_with(&path) {
             slot.invalidate();
         }
@@ -343,13 +342,12 @@ fn parse_status(text: &str) -> Result<StatusGroups, String> {
     Ok((staged, changes, conflicts))
 }
 
-fn status(root: &Path, base: &str) -> Result<GitStatus, String> {
-    status_with(root, base, || run(root, &PORCELAIN))
+fn status(root: &Path) -> Result<GitStatus, String> {
+    status_with(root, || run(root, &PORCELAIN))
 }
 
 fn status_with(
     root: &Path,
-    base: &str,
     porcelain: impl FnOnce() -> Result<String, String>,
 ) -> Result<GitStatus, String> {
     let before = fingerprint(root)?;
@@ -389,11 +387,6 @@ fn status_with(
         changes,
         conflicts,
         merging: optional(root, &["rev-parse", "--quiet", "--verify", "MERGE_HEAD"]).is_some(),
-        base: if base.is_empty() {
-            default_base(root)
-        } else {
-            base.to_string()
-        },
         remotes: run(root, &["remote"])?
             .lines()
             .map(str::to_string)
@@ -631,14 +624,6 @@ fn diff(
     match scope {
         DiffScope::Staged => args.push("--cached"),
         DiffScope::Changes => (),
-        DiffScope::Compare => {
-            head = revision(root, "HEAD")?;
-            let reference = revision(root, reference.unwrap_or("HEAD"))?;
-            base = run(root, &["merge-base", &reference, &head])?
-                .trim()
-                .to_string();
-            args.extend([base.as_str(), head.as_str()]);
-        }
         DiffScope::Commit => {
             head = revision(root, reference.unwrap_or("HEAD"))?;
             base = optional(root, &["rev-parse", "--verify", &format!("{head}^")]).unwrap_or(
@@ -740,7 +725,7 @@ fn action(
     expected: Option<&str>,
     remote: Option<&str>,
 ) -> Result<(), String> {
-    let current = status(root, "")?;
+    let current = status(root)?;
     match action {
         GitAction::Stage | GitAction::Unstage => {
             if paths.is_empty() {
@@ -938,11 +923,7 @@ fn history(root: &Path) -> Result<Vec<GitCommit>, String> {
 }
 
 fn conflict(root: &Path, path: &str) -> Result<GitConflict, String> {
-    if !status(root, "")?
-        .conflicts
-        .iter()
-        .any(|file| file.path == path)
-    {
+    if !status(root)?.conflicts.iter().any(|file| file.path == path) {
         return Err(prometeu_core::error::code("err.git.changed"));
     }
     let file = valid_path(root, path)?;
@@ -1007,14 +988,6 @@ mod tests;
 fn io_error(cause: impl ToString) -> String {
     prometeu_core::error::with_args("err.io", &[("cause", cause.to_string())])
 }
-fn default_base(root: &Path) -> String {
-    prometeu_core::repository::branches(
-        |args| run(root, args).unwrap_or_default(),
-        root.join(".git").exists(),
-    )
-    .default
-}
-
 fn worktree_of_branch(repo: &Path, branch: &str) -> Option<PathBuf> {
     let want = format!("branch refs/heads/{branch}");
     let listed = run(repo, &["worktree", "list", "--porcelain"]).ok()?;
@@ -1049,8 +1022,8 @@ impl RepositoryGit for NativeGit {
             .iter()
             .enumerate()
             .map(|(index, repo)| {
-                let mut value = cached_status(Path::new(&repo.worktree), &repo.base)
-                    .unwrap_or_else(|error| GitStatus {
+                let mut value =
+                    cached_status(Path::new(&repo.worktree)).unwrap_or_else(|error| GitStatus {
                         error: Some(error),
                         ..Default::default()
                     });
@@ -1067,13 +1040,6 @@ impl RepositoryGit for NativeGit {
         path: Option<&str>,
         reference: Option<&str>,
     ) -> Result<GitDiff, String> {
-        let fallback = (reference.is_none() && matches!(scope, DiffScope::Compare)).then(|| {
-            match repo.base.is_empty() {
-                true => default_base(Path::new(&repo.worktree)),
-                false => repo.base.clone(),
-            }
-        });
-        let reference = reference.or(fallback.as_deref());
         diff(Path::new(&repo.worktree), scope, path, reference)
     }
     fn action(&self, repo: &Repo, mutation: Mutation<'_>) -> Result<(), String> {

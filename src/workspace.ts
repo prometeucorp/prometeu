@@ -2,11 +2,6 @@ import { isDelegatedWorkspace, workspaceHierarchy } from "./workspace-hierarchy"
 import { badge as machineBadge, creatorBadge } from "./machines";
 import { button } from "./ui";
 import { track } from "./analytics";
-import { attachReview } from "./chat";
-import type { ReviewDraft } from "./review-comments";
-import { reviewError } from "./components/git/review-note";
-import { descriptor } from "./agents";
-import * as actions from "./actions";
 import * as background from "./background";
 import { GitRefreshPolicy, TurnSettlePolicy, changesInterval } from "./git-refresh";
 import { invoke } from "./ipc";
@@ -115,7 +110,6 @@ export function init(context: Ctx) {
     launchBranch: ctx.launchBranch,
     openWorkspace: ctx.openGitWorkspace,
     fileHost: changesHost,
-    sendReview,
   });
 
   tree.init({
@@ -164,13 +158,6 @@ export function init(context: Ctx) {
     else setSidePane("diff");
   });
   $("tab-comments").addEventListener("click", openComments);
-  // Review opens the full stacked diff in the center.
-  $("review").innerHTML = `${icon("eye", 13)}<span></span>`;
-  $("review").querySelector("span")!.textContent = t("side.review");
-  $("review").addEventListener("click", () => {
-    setSidePane("diff");
-    changesUi.show("compare");
-  });
   $("reveal").addEventListener("click", () => {
     const here = root();
     if (here) invoke("reveal_path", { id: here, rel: "" }).catch((e) => ctx.say(fromBack(e), true));
@@ -292,7 +279,6 @@ function catchUp(ws: Workspace) {
 
 export function leave() {
   usage.hide();
-  changesUi.leave();
   navigation++;
   gitRefresh.clear();
   turns.clear();
@@ -470,8 +456,6 @@ function layout(parts: Parts) {
   $("collapse").hidden = !parts.files;
   $("reveal").hidden = !parts.files;
   $("tab-diff").hidden = !parts.changes;
-  // Diff state enables Review; mode changes only disable it when Changes is unavailable.
-  if (!parts.changes) $("review").hidden = true;
   $("dock").hidden = !parts.dock;
 }
 
@@ -645,11 +629,6 @@ export function renameWorkspace(id: string, title: string | null) {
 async function openPr() {
   const ws = current();
   if (!ws) return;
-  const configured = actions.catalog().commands.find(a => a.name === actions.catalog().pr_action && a.kind === "agent");
-  if (configured && !isDelegatedWorkspace(ctx.board(), ws.id)) {
-    try { await actions.start(ws.id, configured); } catch (error) { ctx.say(fromBack(error), true); }
-    return;
-  }
   const epoch = navigation;
   const tab = ws.tabs.find((t) => t.id === session.currentSession()) ?? ws.tabs[0];
   if (!tab) return;
@@ -1110,10 +1089,7 @@ async function runNativeTabAction(workspace: string, tab: string, track: string)
   } catch (error) { ctx.say(fromBack(error), true); }
 }
 
-const tabVisits = new Map<string, number>();
-
 async function selectTab(workspace: string, tab: string) {
-  tabVisits.set(tab, Date.now());
   const fs = files(workspace);
   // Selecting the already-active tab preserves its node so double-click rename remains possible.
   if (tab === session.currentSession() && !fs.diff && !fs.active && !dockbar.front()) return;
@@ -1125,28 +1101,6 @@ async function selectTab(workspace: string, tab: string) {
   track({ name: "conversation_opened", surface: "workspace" });
   if (!stillHere(epoch, workspace)) return;
   ctx.redraw();
-}
-
-function sendReview(at: HTMLElement, draft: ReviewDraft, close: () => void) {
-  const ws = current(); if (!ws || ws.id !== draft.workspace || ws.remote || ws.cleaned || pending(ws)) return;
-  const epoch = navigation;
-  const put = async (tab?: string) => {
-    if (!stillHere(epoch, ws.id)) return;
-    try {
-      const target = tab ?? (await invoke("new_tab", { workspace: ws.id, prompt: "", choice: null })).id;
-      // A new tab may finish after navigation. Its draft still belongs to the original workspace.
-      const live = ctx.board().workspaces.find(w => w.id === ws.id);
-      if (!live || live.remote || live.cleaned || !live.tabs.some(t => t.id === target)) return;
-      attachReview(target, draft); close();
-      if (stillHere(epoch, ws.id)) { await selectTab(ws.id, target); session.focus(); }
-    } catch (error) { ctx.say(error instanceof Error && error.message.startsWith("review.") ? reviewError(error) : fromBack(error), true); }
-  };
-  const rect = at.getBoundingClientRect();
-  const tabs = [...ws.tabs].sort((a, b) => (tabVisits.get(b.id) ?? Number(b.id === ws.active)) - (tabVisits.get(a.id) ?? Number(a.id === ws.active)));
-  menu.openAt({ area: "workspace", x: rect.left, y: rect.bottom + 4 }, tabs.length ? tabs.map(tab => ({
-    label: tabLabel(ws, tab), track: "review.conversation.select", hint: `${descriptor(tab.choice?.agent ?? ws.agent).label} · ${label(tab.status)}`,
-    run: () => void put(tab.id),
-  })) : [{ label: t("review.newConversation"), track: "review.newConversation", run: () => void put() }]);
 }
 
 /// Explicit choice comes from the plus menu; other new-tab paths inherit workspace defaults.
@@ -1525,7 +1479,6 @@ async function loadChanges(id: string) {
     if (mine !== request || openWs !== id) return;
     changesUi.update(id, repos);
     const n = total(id);
-    $("review").hidden = !repos.some(repo => repo.has_head);
     $("diffcount").textContent = n ? String(n) : "";
     $("diffcount").classList.remove("fresh");
     const ws = current();

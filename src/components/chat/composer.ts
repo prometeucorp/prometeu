@@ -7,7 +7,7 @@ import { t } from "../../i18n";
 /** Owns composer DOM. Drafts, completion, transport, voice and file selection belong to the host. */
 export function composer(options: {
   send: () => void; stop: () => void; addFile: () => void; voice: () => void;
-  quote: () => void; actions: () => void; voiceAvailable: boolean;
+  quote: () => void; voiceAvailable: boolean;
 }) {
   const root = h("div", "composer");
   const files = h("div", "cfiles"); files.hidden = true;
@@ -19,18 +19,14 @@ export function composer(options: {
   const effort = button("", undefined, "ghost", "chat.effort.open"); effort.classList.add("effort");
   effort.innerHTML = '<span class="bars"><i></i><i></i><i></i><i></i><i></i></span><span class="el"></span>';
   withModel.append(model, effort);
-  const watch = button("", undefined, "ghost", "chat.task.watch"); watch.classList.add("sm", "taskwatch"); watch.hidden = true;
   const hint = h("span", "hint"); hint.setAttribute("role", "status");
-  meta.append(withModel, watch, hint);
+  meta.append(withModel, hint);
   const tools = h("div", "composer-tools");
   const addFile = iconButton({ track: "chat.addFile", label: t("chat.addFile"), glyph: "plus", run: options.addFile });
   addFile.classList.add("ico", "sm", "addfile"); addFile.hidden = true;
   const mic = iconButton({ track: "chat.voice", label: t("chat.voice"), glyph: "mic", run: options.voice });
   mic.classList.add("ico", "sm", "mic"); mic.hidden = !options.voiceAvailable;
-  const actions = button(t("actions.title"), options.actions, "ghost", "actions.title"); actions.classList.add("sm", "actionsbtn");
-  actions.innerHTML = `${icon("play", 13)}<span></span>`; actions.querySelector("span")!.textContent = t("actions.title");
-  actions.title = t("actions.title"); actions.setAttribute("aria-label", t("actions.title"));
-  tools.append(addFile, mic, actions);
+  tools.append(addFile, mic);
   for (const [name, track] of [["mcpbtn", "chat.mcp.open"], ["plugbtn", "chat.plugins.open"], ["skillbtn", "chat.skills.open"]]) {
     const control = button("", undefined, "ghost", track); control.classList.add("sm", name);
     control.append(h("span", "")); control.hidden = true; tools.append(control);

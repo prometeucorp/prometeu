@@ -1,12 +1,5 @@
 {
   "board": {
-    "actions": {
-      "commands": [],
-      "defaults_initialized": false,
-      "overrides": {},
-      "pr_action": null,
-      "profiles": []
-    },
     "conversation_mode": "terminal",
     "delegations": [],
     "projects": [

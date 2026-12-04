@@ -1132,7 +1132,7 @@ body.noside .side { display: none; }
 
 .nohint { color: var(--fg-3); font-size: 12px; padding: 12px; text-align: center; }
 .side.comments-open #dock { display: none; }
-.side.comments-open #review, .side.comments-open #collapse, .side.comments-open #reveal { display: none; }
+.side.comments-open #collapse, .side.comments-open #reveal { display: none; }
 #tab-comments.on #commentcount { color: var(--accent); }
 .comments { min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 .commentbar {
@@ -1607,34 +1607,6 @@ body.noside .side { display: none; }
 .tile .chat-notices { width: calc(100% - 16px); }
 .tile .composer textarea { font-family: var(--mono); font-size: 12.5px; min-height: 22px; }
 .tile .composer .crow, .tile .composer .hint, .tile .composer .with button, .tile .composer .mcpbtn, .tile .composer .plugbtn, .tile .composer .skillbtn, .tile .composer .remotebtn { font-family: var(--mono); font-size: 11.5px; }
-
-.taskwatch { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Keep secondary action commands and profiles folded. */
-.actions-page { display: flex; flex-direction: column; gap: 28px; }
-.actions-intro { margin: -18px 0 0; color: var(--fg-2); font-size: 13px; }
-.action-list { display: flex; flex-direction: column; gap: 8px; }
-.action-card { grid-template-columns: 36px minmax(0, 1fr) auto; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg-side); }
-.action-card:hover { border-color: var(--line-ghost); }
-.action-card .desktop-item-mark { width: 36px; height: 36px; color: var(--tab-line); background: var(--bg-raised-2); }
-.action-shortcut { font: 11px var(--mono); color: var(--fg-2); padding: 3px 6px; border: 1px solid var(--line-raised); border-radius: 4px; }
-.action-caption { display: block; margin-top: 6px; font-size: 11px; color: var(--fg-3); }
-.action-badge { font-size: 10px; color: var(--tab-line); background: var(--bg-raised-2); padding: 2px 6px; border-radius: 4px; }
-.action-edit { font-size: 12px; }
-.action-scope .ui-label { display: none; }
-.action-scope .ui-select { height: 28px; width: auto; max-width: 170px; font-size: 12px; color: var(--fg-2); background: var(--bg); border-color: var(--line); }
-.action-pr { border-width: 1px 0 0; border-radius: 0; padding: 16px 0 0; }
-.action-pr summary .action-caption { display: inline; float: right; margin-top: 0; }
-.action-pr .ui-select { width: 100%; margin-top: 6px; }
-@media (max-width: 1050px) {
-  .action-card { gap: 8px; padding: 12px; grid-template-columns: 28px minmax(0, 1fr) auto; }
-  .action-card .desktop-item-mark { width: 28px; height: 28px; }
-  .action-scope .ui-select { max-width: 140px; }
-}
-.action-tool-picker { margin-top: 16px; }
-.action-tool-title { display: block; font-size: 12px; font-weight: 500; margin-bottom: 8px; }
-.action-tool-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 140px; overflow-y: auto; border: 0; margin: 8px 0 0; padding: 0; }
-.action-tool-list:disabled { opacity: 0.5; }
 
 /* Design controls surround the native viewport; external HTML is displayed only as text. */
 #webtools { display: flex; align-items: center; gap: 4px; padding: 6px 10px; flex-wrap: wrap; border-bottom: 1px solid var(--line-raised); }

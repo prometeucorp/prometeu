@@ -97,7 +97,6 @@ for (const path of paths) {
       const localName = node.expression.getText(source).split(".").at(-1);
       const name = bare ? aliases.get(localName) ?? localName : localName;
       let index = bare && localArgs.has(localName) ? localArgs.get(localName) : primitiveArgs[name];
-      if (bare && path === "src/action-settings.ts" && ["button", "field", "checkbox"].includes(name)) index = 0;
       if (bare && node.arguments[0] && ((path === "src/mcp.ts" && name === "field") || (path === "src/plugins.ts" && ["field", "area"].includes(name)))) noteFieldOptions(node.arguments[0]);
       if (index !== undefined && node.arguments[index] && node.arguments[index].kind !== ts.SyntaxKind.UndefinedKeyword && node.arguments[index].getText(source) !== "undefined") note(node.arguments[index]);
       if (name === "empty" && node.arguments[2]) noteEmptyAction(node.arguments[2]);

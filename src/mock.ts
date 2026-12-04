@@ -6,7 +6,6 @@ import { notificationView } from "./notification-view";
 import type { IslandSnapshot } from "./island";
 import { islandView, redraw, requestPanels } from "./island-view";
 import type { IpcCommand, IpcHandlers } from "./ipc";
-import { emptyCatalog, initializeDefaults, type Catalog, type Profile } from "./actions";
 /// Browser backend for sample data. Loaded only when window.__TAURI_INTERNALS__ is absent; never loaded in Tauri.
 import { simulatedSocket, type SimulatedSocket } from "./team-mock";
 import * as browser from "./mock-browser";
@@ -147,7 +146,6 @@ const ws = (
 const emptyProjects = new Set<string>();
 const board: Board = {
   conversation_mode: localStorage.getItem("mock:conversationMode") === "terminal" ? "terminal" : "chat",
-  actions: initializeDefaults(JSON.parse(localStorage.getItem("mock:actions") ?? "null") ?? emptyCatalog()),
   projects: [
     { id: "p1", name: "njord", path: "/Users/gustavo/dev/njord" },
     { id: "p2", name: "prometeu", path: "/Users/gustavo/dev/prometeu" },
@@ -394,7 +392,6 @@ type MockGit = {
   status: GitStatus;
   staged: Change[];
   changes: Change[];
-  compare: Change[];
   commits: (GitCommit & { files: Change[] })[];
   conflicts: Record<string, GitConflict>;
   version: number;
@@ -461,13 +458,13 @@ function gitState(id: string, index = 0): MockGit {
     const committed = sample.filter((file) => !file.dirty);
     value = {
       status: {
-        repo: index, name: repo.name, branch: workspace.branch, base: repo.base,
+        repo: index, name: repo.name, branch: workspace.branch,
         upstream, remotes: ["origin"], ahead: upstream && index === 0 ? 1 : 0,
         behind: 0, has_head: true, merging: false, index: "mock-0", staged: [], changes: [], conflicts: [], error: null,
       },
-      staged, changes: local, compare: committed,
+      staged, changes: local,
       commits: [
-        { oid: "2".padStart(40, "0"), subject: "feat: update project", author: "Gustavo", date: "2026-09-05T09:00:00-03:00", outgoing: !!upstream && index === 0, files: structuredClone(committed) },
+        { oid: "2".padStart(40, "0"), subject: "feat: update project", author: "Gustavo", date: "2026-09-05T09:00:00-03:00", outgoing: !!upstream && index === 0, files: committed },
         { oid: "1".padStart(40, "0"), subject: "chore: initialize project", author: "Gustavo", date: "2026-09-04T09:00:00-03:00", outgoing: false, files: [] },
       ],
       conflicts: {}, version: 0,
@@ -1286,48 +1283,6 @@ const mockCommands: IpcHandlers = {
     if (mockAccounts.login?.id === args.id) cancelAccountLogin?.();
     return;
   },
-  actions_save(args) {
-    const catalog = args.catalog as Catalog;
-    if (new Set(catalog.commands.map(c => c.name)).size !== catalog.commands.length || catalog.commands.some(c => !/^[a-z0-9-]{1,64}$/.test(c.name) || ["context", "compact"].includes(c.name) || (c.kind === "prompt" ? !c.prompt.trim() : !catalog.profiles.some(p => p.id === c.profile))) || catalog.profiles.some(p => !p.name.trim() || !p.prompt.trim())) {
-      throw `i18n:${JSON.stringify({ code: "err.actions.invalid" })}`;
-    }
-    board.actions = structuredClone(catalog);
-    localStorage.setItem("mock:actions", JSON.stringify(catalog));
-    emit("board", board);
-    return;
-  },
-  action_start(args) {
-    if (isDelegatedWorkspace(board, args.workspace)) throw 'i18n:{"code":"err.session.delegated"}';
-    const workspace = board.workspaces.find(w => w.id === args.workspace);
-    const catalog = board.actions ?? emptyCatalog();
-    const action = catalog.commands.find(c => c.name === args.name && c.kind === "agent");
-    if (!workspace || !action?.profile || workspace.cleaned || workspace.archived) throw `i18n:${JSON.stringify({ code: "err.actions.unavailable" })}`;
-    const existing = workspace.tabs.find(t => t.task?.command === action.name && !t.task.done);
-    if (existing) {
-      if (String(args.context ?? "").trim()) throw `i18n:${JSON.stringify({ code: "err.actions.active" })}`;
-      return existing;
-    }
-    if (workspace.tabs.some(t => t.status === "rodando" || t.status === "querendo" || t.pending_prompt || t.native_dispatch)) throw `i18n:${JSON.stringify({ code: "err.actions.busy" })}`;
-    const profile = structuredClone(catalog.overrides[workspace.project]?.[action.profile] ?? catalog.profiles.find(p => p.id === action.profile)) as Profile;
-    // Mirror of resolve_workspace_tools: a profile that leaves an axis unset inherits the resolved
-    // global, project and workspace layers instead of only the workspace's own adds.
-    const l = toolLayers(workspace, profile.choice.agent);
-    const project = l.gate === "trusted" ? l.declaredTools : { mcp: null, plugins: null, skills: null };
-    // Mirror of resolve_axis: an axis nobody declared stays null, preserving the provider's own set.
-    const axis = (g: Selection | null, p: Selection | null, w: Selection | null, base: string[], universe: string[]) =>
-      g === null && p === null && w === null ? null : resolveWithBase(base, g, p, w, universe);
-    const plugins = axis(l.global.plugins, project.plugins, l.own.plugins, [], l.pluginIds);
-    const skills = axis(l.global.skills, project.skills, l.own.skills, [], l.pluginIds);
-    profile.mcp ??= axis(l.global.mcp, project.mcp, l.own.mcp, l.base, l.mcpUniverse);
-    // Mirror of plugin_packages: plugins and standalone skills materialize together.
-    profile.plugins ??= plugins === null && skills === null ? null : [...(plugins ?? []), ...(skills ?? [])];
-    const tab: Tab = { id: crypto.randomUUID(), conversation_mode: board.conversation_mode ?? "chat", title: profile.name, choice: profile.choice, status: "pronta", note: null, tokens: null,
-      task: { command: action.name, profile, done: true, error: null } };
-    scrolls.set(tab.id, { text: line({ v: 1, type: "user.message", at: Date.now(), content: [{ kind: "text", text: [action.prompt, args.context].filter(Boolean).join("\n\n") || profile.prompt }] }) + "\n", seq: 1 });
-    workspace.tabs.push(tab); workspace.active = tab.id;
-    emit("board", board);
-    return tab;
-  },
   load_board() {
     return board;
   },
@@ -1676,15 +1631,14 @@ const mockCommands: IpcHandlers = {
   workspace_git_diff(args) {
     const value = gitState(args.id, args.repo ?? 0);
     const committed = args.scope === "commit";
-    const comparison = args.scope === "compare";
     const position = committed && args.reference && args.reference !== "HEAD"
       ? value.commits.findIndex((commit) => commit.oid === args.reference) : 0;
     if (committed && position < 0) return gitError("err.git.changed");
-    const source = args.scope === "staged" ? value.staged : args.scope === "changes" ? value.changes
-      : comparison ? value.compare : value.commits[position].files;
+    const source = args.scope === "commit" ? value.commits[position].files
+      : args.scope === "staged" || args.scope === "changes" ? value[args.scope] : gitError("err.git.selection");
     return structuredClone({
-      base: committed ? value.commits[position + 1]?.oid ?? "0".repeat(40) : comparison ? "1".padStart(40, "0") : "",
-      head: committed || comparison ? value.commits[committed ? position : 0].oid : "",
+      base: committed ? value.commits[position + 1]?.oid ?? "0".repeat(40) : "",
+      head: committed ? value.commits[position].oid : "",
       files: source.filter((file) => args.path == null || file.path === args.path),
     });
   },
@@ -1722,7 +1676,6 @@ const mockCommands: IpcHandlers = {
       if ((!value.staged.length && !status.merging) || !String(args.message ?? "").trim()) return gitError("err.git.selection");
       if (args.expected !== status.index) return gitError("err.git.changed");
       const committed = value.staged.map((file) => ({ ...file, dirty: false }));
-      for (const file of committed) mergeGitFile(value.compare, file);
       value.commits.unshift({
         oid: (++nextId + 100).toString(16).padStart(40, "0"),
         subject: String(args.message).trim().split("\n")[0], author: "Gustavo",

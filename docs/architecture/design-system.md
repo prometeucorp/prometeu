@@ -112,8 +112,7 @@ without tracking options keep their behavior.
 
 ## Adoption
 
-The command and agent editors in Actions use the shared fields, selectors,
-checkboxes, disclosures and dialog. The launcher composes shared fields,
+The launcher composes shared fields,
 buttons, text input and checkboxes into two columns. The first column is for
 the task and the repository. The second column is for the agent and the tools.
 In a narrow window, the columns are one above the other in a body that scrolls.
@@ -185,7 +184,7 @@ independently, for visual inspection.
 
 `src/components/compositions.ts` gives section headers, toolbars, item rows,
 overflow actions and list states with types. These compositions are above the
-package primitives. Resources, Actions and the Tasks inbox use them.
+package primitives. Resources and the Tasks inbox use them.
 `src/components/compositions.css` owns the shared layout. The screen styles keep
 only their variants. These Desktop components have no feature imports or
 application effects. They do not change the Cloud API that the package gives.
@@ -206,12 +205,11 @@ stay in that host. The component uses formatted snapshots without IPC or
 provider imports.
 
 `src/settings.ts` puts the preferences into these groups: General, Agents,
-Resources, Actions, Projects, Work and team, and Analytics. The navigation keeps
+Resources, Projects, Work and team, and Analytics. The navigation keeps
 the small, neutral sidebar. The settings search is in the content header.
 `src/settings.css` specifies the composition and replaces some control
 dimensions. The base Settings styles also stay in `src/style.css`. Shared
-primitives and legacy controls are in use at the same time. Actions keeps the shared button
-classes when it adds local styles.
+primitives and legacy controls are in use at the same time.
 
 The resource library uses `src/components/resource-view.ts` and
 `resource-view.css`. These files do not use the legacy row selectors. Hubs give
@@ -279,10 +277,8 @@ call the hubs at any time.
 [`e2e/design-system.spec.ts`](../../e2e/design-system.spec.ts) examines the
 keyboard, the focus, the validation, a recoverable failure and a narrow viewport
 in the standalone consumer.
-[`e2e/actions.spec.ts`](../../e2e/actions.spec.ts) examines the primitives in
-the flows of the feature. The architecture check prevents a dependency from
-`ui.ts` on domain modules. It also prevents a new version of the native
-selectors in Actions. The current web and E2E tests keep the launcher, the
+The architecture check prevents a dependency from `ui.ts` on domain modules.
+The current web and E2E tests keep the launcher, the
 menus and the hubs safe during the adoption.
 
 ## Searchable selection
