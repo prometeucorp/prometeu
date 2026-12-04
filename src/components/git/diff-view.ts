@@ -19,6 +19,11 @@ export type DiffSnapshot = {
   onOpen: (repo: string, path: string) => void;
 };
 
+// Reviewed marks follow the patch. Rendered headers also depend on the file status.
+function displayStamp(change: Change): string {
+  return `${stamp(change)}:${change.dirty}:${change.new_file}:${change.deleted}`;
+}
+
 /** Each reader owns caches, collapsed files and viewport observation. Review storage is injected. */
 export function diffView(review: {
   isSeen: (id: string, repo: string, change: Change) => boolean;
@@ -53,7 +58,7 @@ export function diffView(review: {
       drawnId = identity;
       signature = "";
     }
-    const sig = [id, ...repos.map((r) => r.name + r.files.map((c) => `${c.path}${stamp(c)}`).join(""))].join("\0");
+    const sig = [id, ...repos.map((r) => r.name + r.files.map((c) => `${c.path}${displayStamp(c)}`).join(""))].join("\0");
     if (sig !== signature || watched !== host) {
       const active = document.activeElement as HTMLElement | null;
       const focused = active && host.contains(active) ? active : null;
@@ -184,7 +189,7 @@ export function diffView(review: {
   function files(view: DiffSnapshot, r: RepoDiff): HTMLElement[] {
     return r.files.map((c) => {
       const k = key(r.name, c.path);
-      const mark = stamp(c);
+      const mark = displayStamp(c);
       const old = drawn.get(k);
       if (old?.stamp === mark) {
         old.sync(view);

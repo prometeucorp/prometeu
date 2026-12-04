@@ -53,6 +53,32 @@ test("Git: partial staging shows two diffs and commits exclude later changes", {
   await expect(previous).toBeFocused();
 });
 
+test("Git: identical patches keep their review mark and show the local-change dot only outside History", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const ipc = (window as any).__TAURI_INTERNALS__, original = ipc.invoke;
+    ipc.invoke = async (command: string, args: any, options: any) => {
+      const result = await original(command, args, options);
+      if (command === "workspace_git_diff" && args.scope === "commit") {
+        const local = await original(command, { ...args, scope: "changes", reference: null }, options);
+        result.files = local.files.map((file: object) => ({ ...file, dirty: false }));
+      }
+      return result;
+    };
+  });
+  await group(page, "changes").locator('.git-file[data-path="src/style.css"] .git-file-name').click();
+  const file = page.locator('#dlist .dfile[data-key$="src/style.css"]');
+  const dot = file.locator(".dstats .dot");
+  await expect(dot).toBeVisible();
+  await file.locator(".dseen").check();
+  await mode(page, "history").click();
+  await expect(file.locator(".dseen")).toBeChecked();
+  await expect(dot).toBeHidden();
+  await mode(page, "changes").click();
+  await expect(dot).toBeVisible();
+  await expect(file.locator(".dseen")).toBeChecked();
+});
+
 test("Git: commit drafts survive refresh and errors preserve the stage", async ({ page }) => {
   await open(page);
   await mode(page, "staged").click();
