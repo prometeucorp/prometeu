@@ -4,6 +4,17 @@ This file tells the persons who use Prometeu about the changes in each version.
 `sh scripts/release.sh` makes each version. git-cliff makes this file from the
 commits. The release notes on GitHub for a version are its section in this file.
 
+## [0.55.0] - 2026-12-04
+
+### New
+
+- **desktop:** Remove review notes, custom actions and branch comparison
+
+### Fixes
+
+- **terminal:** Resume a conversation whose screen could not be restored
+- **git:** Show the correct file status in commit history
+
 ## [0.54.3] - 2026-12-03
 
 ### Fixes
