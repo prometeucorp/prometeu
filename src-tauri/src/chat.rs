@@ -93,11 +93,6 @@ impl Chat {
     }
 
     fn changing_account(&self) -> Result<bool, String> {
-        // A remote machine's Claude uses that machine's sign-in, which this computer's account
-        // choice never changes (ADR 0101).
-        if crate::remote::agent::is_remote_profile(&self.context.profile) {
-            return Ok(false);
-        }
         let selected = accounts::active(self.context.profile.provider)?;
         if accounts::logging_in(&selected.id) {
             return Err(i18n::t("err.account.busy"));
@@ -862,12 +857,9 @@ pub fn transcript_of(ws: &Workspace, session: &str) -> PathBuf {
 /// only the events already included in this snapshot.
 #[tauri::command]
 pub async fn chat_snapshot(app: AppHandle, session: String) -> Result<Snapshot, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::remote::agent::load_archived_history(&app, &session)?;
-        Ok(snapshot(&app.state::<AppState>(), &session))
-    })
-    .await
-    .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || Ok(snapshot(&app.state::<AppState>(), &session)))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[cfg(test)]

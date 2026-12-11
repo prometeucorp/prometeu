@@ -23,9 +23,6 @@ The `prometeu-cloud` project is a different repository. It uses Rails 8.1, Ruby
 4.0, SQLite and ERB. Authentication starts from the native generator of Rails:
 `has_secure_password`, stored sessions, signed cookies, CSRF protection and
 Action Mailer. The site does not use an SPA, Node on the server or Redis.
-Optional workspace supervision adds a stored SQLite delivery queue and one
-worker in the same process. [ADR 0106](0106-workspace-supervision.md) specifies
-them. The account and catalog operations do not use that worker.
 
 The Prometeu account is optional for local work. It is different from the
 subscriptions of the providers. A person makes the account, changes the profile
@@ -59,8 +56,7 @@ it. Encryption and passwords use the primitives of Rails, Ruby and bcrypt.
 
 SQLite and rate limits in memory operate correctly only with one Puma process.
 Horizontal scale makes a shared database and shared limits necessary. SMTP
-delivery is synchronous and has a timeout. The supervision delivery queue does
-not change the mail delivery. Production must have SMTP and an HTTPS origin.
+delivery is synchronous and has a timeout. Production must have SMTP and an HTTPS origin.
 
 The team stopped work on the Node prototype and its rollback image. Before a
 Rails migration, make a complete and correct copy of the data. A rollback must

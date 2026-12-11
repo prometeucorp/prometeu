@@ -27,17 +27,6 @@ Cloud settings. The Cloud stores the GitHub user ID and login. It does not store
 a GitHub token. Linked accounts receive
 [GitHub notifications](github-notifications.md) that contain only metadata.
 
-Optional [workspace supervision](supervision.md) adds the configuration of
-destinations, host events with only metadata, and durable webhooks that the
-Cloud sends.
-Its ingestion credentials are for the supervisor only (and for one executor
-when the desktop provisions it). They are different from desktop sessions. The
-remote MCP connection flow uses the account to issue an ingestion credential.
-It sends the credential directly to the host through SSH. The Cloud stores
-ingestion digests and an encrypted secret that signs the callbacks. It does not
-store the credentials of the agent providers. The remote host is the first
-publisher. Local supervision is not available at this time.
-
 The top of the sidebar keeps the Prometeu logo and name. When the account is
 disconnected, the sidebar shows "Create account" on the right, on the same
 line. When the account is connected, the sidebar shows the name of the person

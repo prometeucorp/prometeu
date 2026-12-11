@@ -98,7 +98,6 @@ pub fn add_project(
     let path = PathBuf::from(expand(&path));
     let project = register_local_project(&state.board, &path, ProjectAction::Add);
     publish(&app);
-    std::thread::spawn(move || crate::remote::fill_origins(&app, None));
     Ok(project)
 }
 
@@ -129,7 +128,6 @@ pub fn create_project(
 pub(crate) fn register_project(board: &mut Board, path: &Path, action: ProjectAction) -> Project {
     let id = path.display().to_string();
     let project = Project {
-        host: None,
         id: id.clone(),
         name: path
             .file_name()
@@ -138,7 +136,6 @@ pub(crate) fn register_project(board: &mut Board, path: &Path, action: ProjectAc
             .into(),
         path: id,
         group: None,
-        origin: None,
     };
     let added = !board
         .projects
@@ -168,15 +165,6 @@ fn remove_registered_project(
     let removed = {
         let mut board = lock(board);
         let exists = board.projects.iter().any(|project| project.id == id);
-        // The machine's registry keeps the project; adoption must not bring it back (ADR 0103).
-        if let Some(machine) = board
-            .projects
-            .iter()
-            .find(|project| project.id == id)
-            .and_then(|project| project.host.clone())
-        {
-            crate::remote::registry::dismiss(&machine, id);
-        }
         prometeu_core::projects::remove(&mut board, id);
         exists
     };
@@ -295,16 +283,7 @@ fn archive(app: &AppHandle, state: &State<AppState>, id: &str, archived: bool) {
     }
     let effects = {
         let mut board = lock(&state.board);
-        let effects = crate::workspace_lifecycle::archive(&mut board, id, archived);
-        if let Some(machine) = board
-            .workspaces
-            .iter()
-            .find(|ws| ws.id == id && !ws.cleaned)
-            .and_then(|ws| ws.host.as_deref())
-        {
-            crate::remote::registry::archive_later(app, machine, id, archived);
-        }
-        effects
+        crate::workspace_lifecycle::archive(&mut board, id, archived)
     };
     // Recheck the final tab set while launch admission remains closed.
     stop(state, &effects.stop_tabs);
@@ -328,16 +307,6 @@ fn archive(app: &AppHandle, state: &State<AppState>, id: &str, archived: bool) {
                 crate::telemetry::Fact::WorkspaceResumed {}
             },
         );
-    }
-    // Restore can be followed immediately by a launch. Flush the shared state before returning,
-    // but release admission first: synchronization can adopt a process and acquire this gate.
-    drop(_lifecycle);
-    if !archived {
-        if let Some(machine) = workspace_copy(state, id).and_then(|ws| ws.host) {
-            if let Ok(connection) = app.state::<crate::remote::Service>().connected(&machine) {
-                connection.sync_registry();
-            }
-        }
     }
 }
 
@@ -851,17 +820,6 @@ pub fn remove_workspace(app: AppHandle, state: State<AppState>, id: String) {
     let (dead, removed): (Vec<String>, bool) = {
         let mut board = lock(&state.board);
         let removed = board.workspaces.iter().any(|ws| ws.id == id);
-        // The machine's registry keeps listing a remote workspace while its checkout exists;
-        // remember the removal so adoption does not bring it back (ADR 0103).
-        if let Some(machine) = board
-            .workspaces
-            .iter()
-            .find(|ws| ws.id == id && !ws.cleaned)
-            .and_then(|ws| ws.host.clone())
-        {
-            crate::remote::registry::dismiss(&machine, &id);
-            crate::remote::registry::archive_later(&app, &machine, &id, true);
-        }
         let dead = board
             .workspace_mut(&id)
             .map(|ws| ws.tabs.iter().map(|t| t.id.clone()).collect())
@@ -888,7 +846,7 @@ use prometeu_core::workspace_lifecycle::{self, has_worktree, Change};
 /// sessions in the original clone, and measure independent worktrees in parallel because each git
 /// status and du call traverses its own tree.
 #[tauri::command(async)]
-pub fn cleanup_list(app: AppHandle, state: State<AppState>) -> Vec<Cleanable> {
+pub fn cleanup_list(state: State<AppState>) -> Vec<Cleanable> {
     let mine: Vec<Workspace> = lock(&state.board)
         .workspaces
         .iter()
@@ -897,39 +855,13 @@ pub fn cleanup_list(app: AppHandle, state: State<AppState>) -> Vec<Cleanable> {
         .collect();
 
     let cleanup = &state.worktree_cleanup;
-    let service = app.state::<crate::remote::Service>();
-    let service = &*service;
     std::thread::scope(|scope| {
         let handles: Vec<_> = mine
             .into_iter()
-            .map(|ws| {
-                scope.spawn(move || match ws.host.as_deref() {
-                    // Remote checkouts are measured by Git on their machine (ADR 0101).
-                    Some(machine) => remote_cleanable(service, machine, &ws),
-                    None => cleanup.inspect(&ws),
-                })
-            })
+            .map(|ws| scope.spawn(move || cleanup.inspect(&ws)))
             .collect();
         handles.into_iter().filter_map(|h| h.join().ok()).collect()
     })
-}
-
-fn remote_cleanable(service: &crate::remote::Service, machine: &str, ws: &Workspace) -> Cleanable {
-    let (size_kb, verdict) = match service.connected(machine) {
-        Ok(connection) => crate::remote::workspace::inspect(&connection, ws)
-            .unwrap_or_else(|error| (0, Err(error))),
-        Err(error) => (0, Err(error)),
-    };
-    Cleanable {
-        id: ws.id.clone(),
-        title: ws.title.clone(),
-        repo_name: ws.repo_name.clone(),
-        branch: ws.branch.clone(),
-        worktree: ws.worktree.clone(),
-        size_kb,
-        pr: ws.prs().next().map(|(_, p)| p.number),
-        blocked: verdict.err(),
-    }
 }
 
 /// Permanently remove the worktree and local branch while retaining the card. Force permits
@@ -950,16 +882,9 @@ pub fn cleanup_worktree(
     if ws.cleaned {
         return Ok(());
     }
-    let remote = match ws.host.as_deref() {
-        Some(machine) => Some(app.state::<crate::remote::Service>().connected(machine)?),
-        None => None,
-    };
-    // Remote cleanup checks the checkout on its machine before removing it.
-    if remote.is_none() {
-        state.worktree_cleanup.check(&ws, force)?;
-        if ws.multi() {
-            validate_multi_root(&ws)?;
-        }
+    state.worktree_cleanup.check(&ws, force)?;
+    if ws.multi() {
+        validate_multi_root(&ws)?;
     }
 
     // Stop agents and docks before removing their directories. The archive script already ran
@@ -971,19 +896,13 @@ pub fn cleanup_worktree(
         .unwrap_or_default();
     stop(&state, &dead);
 
-    match &remote {
-        Some(connection) => {
-            crate::remote::workspace::cleanup(connection, &ws, force)?;
-            crate::remote::registry::close(connection, &id);
-        }
-        None => state.worktree_cleanup.remove(&ws)?,
-    }
+    state.worktree_cleanup.remove(&ws)?;
     analytics::track(Event::WorkspaceActionUsed {
         action: WorkspaceAction::Cleanup,
     });
     // Remove the application-owned directory that grouped the worktrees after its children are
     // gone.
-    if ws.multi() && remote.is_none() {
+    if ws.multi() {
         let _ = std::fs::remove_dir_all(&ws.worktree);
     }
     crate::plugins::forget_codex_workspace(&id);
@@ -1242,12 +1161,6 @@ pub(crate) fn create_workspace_owned(
     rows: u16,
     delegation: Option<crate::delegation::Delegation>,
 ) -> Result<Workspace, String> {
-    if let Some(machine) = draft.host.clone() {
-        if delegation.is_some() {
-            return Err(i18n::t("err.remote.delegation"));
-        }
-        return crate::remote::workspace::create(app, state, draft, &machine);
-    }
     let mode = draft
         .launch
         .conversation_mode
@@ -1379,8 +1292,6 @@ pub(crate) fn create_workspace_owned(
     let preserve_branches = branches_to_preserve(&repos, &branch, draft.worktree, draft.new_branch);
 
     let mut ws = Workspace {
-        host: None,
-        creator: None,
         id: uuid::Uuid::new_v4().to_string(),
         title: if draft.title.trim().is_empty() {
             branch.clone()
@@ -1662,56 +1573,6 @@ fn build(
     Ok(())
 }
 
-/// Start the first conversation of a remote workspace once its checkout exists on the machine
-/// (ADR 0101). Tool selection, setup scripts and kickoff skills are local-only and are skipped.
-pub(crate) fn start_remote_conversation(
-    app: &AppHandle,
-    id: &str,
-    draft: &Draft,
-) -> Result<(), String> {
-    let state = app.state::<AppState>();
-    let mut launch = draft.launch.clone();
-    launch.conversation_mode = Some(ConversationMode::Terminal);
-    launch.mcp = None;
-    launch.plugins = None;
-    launch.skills = None;
-    let gate = state.workspace_lifecycle.workspace(id);
-    let _admission = launch::admit(&gate, &state.board, id)?;
-    let tab = spawn_tab_with_id(
-        app,
-        &state,
-        id,
-        "",
-        first_message(None, &draft.prompt, &draft.inject),
-        &launch,
-        None,
-        None,
-    )?;
-    let tab_id = tab.id.clone();
-    {
-        let mut board = lock(&state.board);
-        let Some(ws) = board.workspace_mut(id) else {
-            drop(board);
-            chat::kill(&state, &tab_id);
-            return Ok(());
-        };
-        ws.preparing = false;
-        ws.active = Some(tab_id.clone());
-        ws.tabs.push(tab);
-    }
-    publish(app);
-    crate::remote::registry::record_later(app, id);
-    chat::ready_now(app, &tab_id);
-    Ok(())
-}
-
-/// Resume or reattach one conversation without the interface asking, as after a remote machine
-/// reconnects with the conversation's process still running.
-pub(crate) fn resume_conversation(app: &AppHandle, session: &str) -> Result<bool, String> {
-    let state = app.state::<AppState>();
-    launch::resume(app, &state, session)
-}
-
 /* ---------- tabs ---------- */
 
 /// Open another conversation in the same worktree. An explicit choice comes from the new-tab model
@@ -1767,7 +1628,6 @@ pub fn new_tab(
         }
     }
     publish(&app);
-    crate::remote::registry::record_later(&app, &workspace);
     crate::telemetry::journey(
         &app,
         generation,
@@ -1802,11 +1662,6 @@ pub fn close_tab(app: AppHandle, state: State<AppState>, workspace: String, tab:
             ws.tabs.retain(|t| t.id != tab);
             if ws.active.as_deref() == Some(tab.as_str()) {
                 ws.active = ws.tabs.first().map(|t| t.id.clone());
-            }
-            // The machine's registry keeps the conversation; adoption must not reopen the tab.
-            // Saved under the board lock, which synchronization reads the set under.
-            if let Some(machine) = ws.host.clone() {
-                crate::remote::registry::dismiss(&machine, &tab);
             }
         }
     }
@@ -1896,12 +1751,7 @@ fn spawn_tab_with_id(
             .iter()
             .find(|candidate| candidate.id == workspace)
             .ok_or_else(|| i18n::t("err.session.noWorkspace"))?;
-        // Remote machines run native terminals only (ADR 0101).
-        let mode = if ws.host.is_some() {
-            ConversationMode::Terminal
-        } else {
-            launch.conversation_mode.unwrap_or(board.conversation_mode)
-        };
+        let mode = launch.conversation_mode.unwrap_or(board.conversation_mode);
         (PathBuf::from(&ws.worktree), mode)
     };
     let mut launch = launch.clone();
@@ -2333,47 +2183,7 @@ fn local_branches(repo: &Path) -> Branches {
 pub use prometeu_core::repository::Branches;
 /// List repository branches using the shared launcher's reference selection policy.
 #[tauri::command(async)]
-pub fn list_branches(
-    app: AppHandle,
-    state: State<AppState>,
-    project: String,
-    host: Option<String>,
-) -> Branches {
-    // A local project opened for a machine lists the branches of its clone there, when one exists.
-    let remote = {
-        let board = lock(&state.board);
-        let chosen = board.projects.iter().find(|p| p.id == project);
-        match (chosen, host) {
-            (Some(p), _) if p.host.is_some() => p.host.clone().map(|h| (h, p.path.clone())),
-            (Some(p), Some(host)) => p.origin.as_ref().and_then(|origin| {
-                board
-                    .projects
-                    .iter()
-                    .find(|r| {
-                        r.host.as_deref() == Some(host.as_str())
-                            && r.origin.as_ref() == Some(origin)
-                    })
-                    .map(|r| (host.clone(), r.path.clone()))
-            }),
-            _ => None,
-        }
-    };
-    if let Some((machine, path)) = remote {
-        // Git runs on the machine that holds the clone (ADR 0101).
-        let Ok(connection) = app.state::<crate::remote::Service>().connected(&machine) else {
-            return prometeu_core::repository::branches(|_| String::new(), false);
-        };
-        let query = |args: &[&str]| {
-            let mut argv = vec!["git", "-C", path.as_str()];
-            argv.extend_from_slice(args);
-            connection
-                .exec(&argv, None, std::time::Duration::from_secs(30))
-                .map(|e| e.stdout)
-                .unwrap_or_default()
-        };
-        let is_git = !query(&["rev-parse", "--git-dir"]).trim().is_empty();
-        return prometeu_core::repository::branches(query, is_git);
-    }
+pub fn list_branches(project: String) -> Branches {
     local_branches(&PathBuf::from(expand(&project)))
 }
 
@@ -2732,8 +2542,6 @@ mod tests {
         .unwrap();
 
         let mut ws = super::Workspace {
-            host: None,
-            creator: None,
             id: "w".into(),
             title: "work".into(),
             project: local.display().to_string(),
@@ -3007,8 +2815,6 @@ mod tests {
     /// A minimal workspace for tests that do not need disk access.
     fn bare() -> Workspace {
         Workspace {
-            host: None,
-            creator: None,
             id: "w".into(),
             title: "w".into(),
             project: String::new(),
@@ -4367,8 +4173,6 @@ diff --git a/docs/with spaces.md b/docs/with spaces.md
             mk("front", "echo \"$PROMETEU_ROOT_PATH:$PORT\" > output.txt"),
         ];
         let ws = super::Workspace {
-            host: None,
-            creator: None,
             id: "w".into(),
             title: "t".into(),
             project: repos[0].path.clone(),

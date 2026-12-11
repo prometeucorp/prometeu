@@ -420,24 +420,3 @@ network. `npm run test:rust` includes all of them.
 - `npm run test:profiles` and `npm run test:tools`: account profiles, MCP
   encoding and package preparation. They use fake files, fake catalogs
   and a synthetic installer CLI.
-
-## Remote machine host
-
-Remote machines ([ADR 0101](../decisions/0101-remote-machines.md)) use the
-Linux build of `prometeu-host`. Debug apps read it from
-`src-tauri/target/x86_64-unknown-linux-musl/release/prometeu-host`. To build it
-on macOS with Zig, run these commands:
-
-```sh
-brew install zig cargo-zigbuild
-rustup target add x86_64-unknown-linux-musl
-cd src-tauri && cargo zigbuild -p prometeu-host --release --target x86_64-unknown-linux-musl
-```
-
-`PROMETEU_REMOTE_HOST` tells the app to use a different build. `cargo test -p
-prometeu-host` runs the host with local attachments. An optional journey
-installs the build on a remote machine and disconnects SSH during the output:
-
-```sh
-PROMETEU_REMOTE_TEST_SSH=<ssh destination> cargo test --bin Prometeu vps_journey -- --ignored --nocapture
-```

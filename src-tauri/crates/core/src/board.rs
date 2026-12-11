@@ -189,14 +189,6 @@ pub struct Project {
     /// Sidebar folder chosen by the person. Projects without one sit at the top level.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
-    /// The remote machine that holds this clone (ADR 0101); `None` is this computer. `path` then
-    /// names a folder on that machine.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub host: Option<String>,
-    /// The clone's `origin` remote, normalized (`github.com/owner/repo`). A remote clone with the
-    /// same origin as a local project appears as that project (ADR 0101).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub origin: Option<String>,
 }
 
 /// A local shell owned by the app rather than by a workspace or project (ADR 0096). Only this
@@ -352,16 +344,6 @@ pub struct Workspace {
     pub tabs: Vec<Tab>,
     #[serde(default)]
     pub active: Option<String>,
-    /// The remote machine that owns this workspace's checkout and processes (ADR 0101); `None` is
-    /// this computer. `worktree` and `repos` then name paths on that machine, and its terminal
-    /// agents keep running there while this computer sleeps or the app is closed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub host: Option<String>,
-    /// Authorship, independent of `host`: the agent that created this workspace, by the name its
-    /// MCP configuration gives; `None` for work the person started. Today only a machine's host
-    /// records it (ADR 0103), but nothing ties it to remote work.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub creator: Option<String>,
 }
 
 fn confirm_by_default() -> bool {
@@ -487,15 +469,37 @@ pub struct Board {
     /// until the person decides. See docs/contracts/persistence.md and ADR 0045.
     #[serde(default)]
     pub tool_trust: Vec<ToolTrust>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "local_only")]
     pub projects: Vec<Project>,
     /// Terminal sessions in sidebar order (ADR 0096). Written only when there is one, so older
     /// boards load unchanged and older versions ignore the field.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub terminals: Vec<TerminalSession>,
     /// `cards` is the legacy name from when a workspace contained one session.
-    #[serde(alias = "cards")]
+    #[serde(alias = "cards", deserialize_with = "local_only")]
     pub workspaces: Vec<Workspace>,
+}
+
+/// Legacy boards from remote-machine builds stored `host` on projects and workspaces. Drop those
+/// entries on load so upgrading does not expose broken local records pointing at remote paths.
+fn local_only<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let values = Vec::<serde_json::Value>::deserialize(deserializer)?;
+    let mut kept = Vec::with_capacity(values.len());
+    for value in values {
+        if value
+            .get("host")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|host| !host.trim().is_empty())
+        {
+            continue;
+        }
+        kept.push(serde_json::from_value(value).map_err(serde::de::Error::custom)?);
+    }
+    Ok(kept)
 }
 
 /// Legacy generated titles (`conversa`, `conversa 2`) are removed during migration.
@@ -601,12 +605,10 @@ impl Board {
             .iter()
             .filter(|ws| ws.project.is_empty())
             .map(|ws| Project {
-                host: None,
                 id: ws.repo.clone(),
                 name: ws.repo_name.clone(),
                 path: ws.repo.clone(),
                 group: None,
-                origin: None,
             })
             .collect();
         for ws in &mut self.workspaces {
@@ -1031,27 +1033,47 @@ mod tests {
         assert_eq!(restored.cuts, vec![3]);
     }
 
-    /// Existing legacy sessions still receive their migrated tab.
-    /// Local workspaces and projects never write `host`, so older apps read the board unchanged;
-    /// a remote workspace keeps its machine across a save (ADR 0101).
+    /// Legacy boards from remote-machine builds may contain projects or workspaces with a `host`
+    /// field. Discard those entries on load while preserving local items and omitting retired fields
+    /// on save.
     #[test]
-    fn remote_hosts_round_trip_and_local_entries_omit_them() {
-        let local = board_json("");
-        let saved = serde_json::to_value(&local).unwrap();
-        assert!(saved["workspaces"][0].get("host").is_none());
-        let remote = board_json(r#","host":"vps""#);
-        assert_eq!(remote.workspaces[0].host.as_deref(), Some("vps"));
-        let saved = serde_json::to_value(&remote).unwrap();
-        assert_eq!(saved["workspaces"][0]["host"], "vps");
-        let project: Project = serde_json::from_str(
-            r#"{"id":"remote:vps:/r","name":"r","path":"/r","host":"vps","origin":"github.com/o/r"}"#,
+    fn legacy_remote_projects_and_workspaces_are_discarded_on_load() {
+        let board: Board = serde_json::from_str(
+            r#"{
+              "projects": [
+                {"id":"/r","name":"r","path":"/r","origin":"github.com/o/r"},
+                {"id":"remote:vps:/r","name":"r","path":"/home/me/r","host":"vps","origin":"github.com/o/r"},
+                {"id":"/empty-host","name":"e","path":"/empty-host","host":""},
+                {"id":"/null-host","name":"n","path":"/null-host","host":null}
+              ],
+              "workspaces": [
+                {"id":"local","title":"Local","repo":"/r","repo_name":"r","branch":"b","worktree":"/wt/local","creator":"bot"},
+                {"id":"remote","title":"Remote","repo":"remote:vps:/r","repo_name":"r","branch":"b","worktree":"/home/me/wt","host":"vps","creator":"openbot"}
+              ]
+            }"#,
         )
         .unwrap();
-        assert_eq!(project.host.as_deref(), Some("vps"));
-        assert_eq!(project.origin.as_deref(), Some("github.com/o/r"));
-        let local: Project = serde_json::from_str(r#"{"id":"/r","name":"r","path":"/r"}"#).unwrap();
-        let saved = serde_json::to_value(&local).unwrap();
-        assert!(saved.get("host").is_none() && saved.get("origin").is_none());
+        assert_eq!(
+            board
+                .projects
+                .iter()
+                .map(|p| p.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["/r", "/empty-host", "/null-host"]
+        );
+        assert_eq!(
+            board
+                .workspaces
+                .iter()
+                .map(|w| w.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["local"]
+        );
+        let saved = serde_json::to_value(&board).unwrap();
+        assert!(saved["projects"][0].get("host").is_none());
+        assert!(saved["projects"][0].get("origin").is_none());
+        assert!(saved["workspaces"][0].get("host").is_none());
+        assert!(saved["workspaces"][0].get("creator").is_none());
     }
 
     #[test]

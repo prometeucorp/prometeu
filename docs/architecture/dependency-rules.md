@@ -259,14 +259,13 @@ the core:
 | `prometeu-files`, `prometeu-git` | Project files, search, scripts, account storage. Native Git. | core |
 | `prometeu-process`, `prometeu-profiles` (Unix) | Processes, PTYs, pipes, commands with limits. Account profiles. | core |
 | `prometeu-tools` (Unix) | MCP, packages, skills, plugins, MCP credentials | core, profiles, oauth |
-| `prometeu-host` (Unix) | Remote-machine daemon ([ADR 0101](../decisions/0101-remote-machines.md)) | core, process, protocols |
 | `prometeu` (`src-tauri`) | macOS and Linux desktop | core, adapters. Unix crates under `cfg(unix)`. |
 
 Rules:
 
 - Only the desktop crate (`src-tauri`) links Tauri.
 - Only the composition roots select the implementations. The composition roots
-  are `src-tauri/src/main.rs`, the remote host and `src/main.ts`.
+  are `src-tauri/src/main.rs` and `src/main.ts`.
 - The application rules and the presentation do not select code for an
   operating system. This also applies to equivalent `match` chains. Code for
   one target stays in adapter modules and in Cargo dependencies for that target.

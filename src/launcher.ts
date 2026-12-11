@@ -1,5 +1,4 @@
 import { track } from "./analytics";
-import * as remoteMachines from "./machines";
 import * as accounts from "./accounts";
 import { button, checkbox, dropdown, field, input } from "./ui";
 export type { Group } from "./ui";
@@ -55,8 +54,6 @@ export type Draft = {
   plugins: string[] | null;
   /// The "Start with" skill as `<package>/<skill>`; empty starts from the prompt alone (ADR 0057).
   kickoff: string;
-  /// The remote machine that creates and runs the workspace (ADR 0101); absent means this computer.
-  host?: string;
 };
 
 
@@ -88,9 +85,9 @@ export type Open = {
 
 export function openLauncher(board: Board, opts: Open) {
   const veil = document.getElementById("veil")!;
-  if (!board.projects.length && !remoteMachines.machines().length) return;
+  if (!board.projects.length) return;
   const { preset, go, git } = opts;
-  const project = preset ?? board.projects.find((p) => !p.host)?.id ?? board.projects[0]?.id ?? "";
+  const project = preset ?? board.projects[0].id;
   let seed = opts.seed;
 
   const initialChoice = defaultChoice();
@@ -115,7 +112,6 @@ export function openLauncher(board: Board, opts: Open) {
     mcp: defaultMcp(),
     plugins: defaultPlugins(),
     kickoff: "",
-    host: board.projects.find((p) => p.id === project)?.host ?? (board.projects.length ? undefined : remoteMachines.machines()[0]?.id),
   };
   let generatedBranch = draft.branch;
   let existingRef = git?.source ?? "";
@@ -178,7 +174,7 @@ export function openLauncher(board: Board, opts: Open) {
   paint(sheet);
 
   const $ = <T extends HTMLElement>(id: string) => sheet.querySelector(`#${id}`) as T;
-  const pick = (id: "d-machine" | "d-project" | "d-base" | "d-issuebtn" | "d-model" | "d-effort" | "d-mcp" | "d-plugins") => {
+  const pick = (id: "d-project" | "d-base" | "d-issuebtn" | "d-model" | "d-effort" | "d-mcp" | "d-plugins") => {
     const control = button("");
     control.id = id;
     control.dataset.track = `launcher.${id.slice(2)}`;
@@ -193,12 +189,7 @@ export function openLauncher(board: Board, opts: Open) {
   baseButton.querySelector("span")!.id = "d-basename";
   const projectField = field(t("launcher.project"), projectButton, undefined, "launcher.project");
   const branchField = field(t("launcher.base.label"), baseButton, undefined, "launcher.base.label");
-  // Where the workspace runs (ADR 0101). Shown only once a remote machine exists.
-  const machineButton = pick("d-machine");
-  machineButton.disabled = !!git;
-  const machineField = field(t("launcher.machine"), machineButton, undefined, "launcher.machine");
-  machineField.hidden = !remoteMachines.machines().length && !board.projects.some((p) => p.host);
-  $("d-repository-fields").append(machineField, projectField, branchField);
+  $("d-repository-fields").append(projectField, branchField);
   $("d-issue-field").append(field(t("launcher.issue.label"), pick("d-issuebtn"), undefined, "launcher.issue.label"));
   $("d-model-field").append(field(t("actions.model"), pick("d-model"), undefined, "actions.model"));
   const effortButton = pick("d-effort");
@@ -243,23 +234,12 @@ export function openLauncher(board: Board, opts: Open) {
 
   const nameOf = (id: string) => board.projects.find((p) => p.id === id)?.name ?? "";
   const projectName = () => nameOf(draft.project);
-  const onMachine = () => remoteMachines.projectsOn(board.projects, draft.host);
-  const remoteProblem = () => {
-    if (!draft.host) return "";
-    if (!remoteMachines.online(draft.host)) return t("launcher.remoteOffline", { name: remoteMachines.machineName(draft.host) });
-    if (!draft.project) return t("launcher.remoteNone", { name: remoteMachines.machineName(draft.host) });
-    if (!capabilitiesOf(draft.agent).remoteMachines) return t("err.remote.provider");
-    // Each agent runs with its own sign-in on the machine; only the chosen one has to be ready there.
-    return remoteMachines.readiness(draft.host, draft.agent).problem;
-  };
-  // Missing projects or an unusable machine come first: the branch picker is hidden until they are fixed.
-  const setupProblem = () => remoteProblem() || (draft.project ? "" : t("launcher.localNone"));
+  const setupProblem = () => (draft.project ? "" : t("launcher.localNone"));
   const choiceProblem = () => {
     const setup = setupProblem();
     if (setup) return setup;
     if (needsChoice) return t("models.choose");
-    // On a machine, the agent runs there: this computer may lack it, and then its catalog cannot judge the choice.
-    if (!descriptor(draft.agent).installed) return draft.host ? "" : t("models.unavailable");
+    if (!descriptor(draft.agent).installed) return t("models.unavailable");
     const pending = ["idle", "loading"].includes(catalogOf(draft.agent).status);
     if (draft.model && !isKnownModel(draft.agent, draft.model)) return t(pending ? "models.loading" : "models.unavailable");
     if (draft.effort && !effortsOf(draft.agent, draft.model).includes(nativeEffort(draft.agent, draft.effort))) {
@@ -290,9 +270,7 @@ export function openLauncher(board: Board, opts: Open) {
       (draft.worktree && !draft.newBranch && !draft.branch ? t("launcher.branch.required") : choiceProblem());
     hint.classList.toggle("bad", !!aviso);
     hint.title = aviso || `${names} · ${onde}`;
-    const where = draft.host && !aviso ? `${t("launcher.remoteNote", { name: remoteMachines.machineName(draft.host) })} · ${onde}` : onde;
-    hint.title = aviso || `${names} · ${where}`;
-    hint.textContent = aviso || where;
+    hint.textContent = aviso || onde;
     $<HTMLButtonElement>("d-go").disabled = !!aviso || receiving > 0 || needsChoice;
   };
   drawHint();
@@ -302,10 +280,9 @@ export function openLauncher(board: Board, opts: Open) {
   // Represent cross-repository work as one workspace with sibling worktrees on the same branch. Show extra repositories as chips and offer only missing projects.
   const more = $<HTMLButtonElement>("d-more");
   const reposBox = $("d-repos");
-  const others = () => board.projects.filter((p) => !p.host && p.id !== draft.project && !draft.extras.includes(p.id));
+  const others = () => board.projects.filter((p) => p.id !== draft.project && !draft.extras.includes(p.id));
   const drawExtras = () => {
-    // Remote workspaces use one repository.
-    more.hidden = board.projects.length < 2 || !!draft.host;
+    more.hidden = board.projects.length < 2;
     // Multiple repositories require Git-backed worktrees.
     more.disabled = !!git?.source || !others().length || !!branchProblem;
     more.title = branchProblem || t(others().length ? "launcher.addRepo" : "launcher.addRepo.none");
@@ -409,15 +386,6 @@ export function openLauncher(board: Board, opts: Open) {
   accountField.append(accountMeta);
   $("d-account-field").append(accountField);
   const drawAccount = () => {
-    accountButton.disabled = !!draft.host;
-    // A machine runs each agent with its own sign-in there (Settings > Remote machines), not this computer's account.
-    if (draft.host) {
-      accountName.textContent = remoteMachines.readiness(draft.host, draft.agent).account;
-      accountMeta.textContent = t("launcher.account.onMachine", { name: remoteMachines.machineName(draft.host) });
-      accountMeta.hidden = false;
-      accountButton.title = "";
-      return;
-    }
     const account = accounts.selected(draft.agent);
     accountName.textContent = account ? accounts.accountName(account) : t("launcher.account.select");
     accountMeta.textContent = account ? [account.plan, t("launcher.account.active")].filter(Boolean).join(" · ") : "";
@@ -509,7 +477,6 @@ export function openLauncher(board: Board, opts: Open) {
   const mcpBtn = $<HTMLButtonElement>("d-mcp");
   const drawMcp = () => {
     mcpBtn.hidden =
-      !!draft.host ||
       !capabilitiesOf(draft.agent).workspaceMcpSelection ||
       (!mcp.list().length && draft.mcp === null);
     mcpBtn.querySelector("span")!.textContent = mcp.flatLabel(draft.mcp);
@@ -535,7 +502,6 @@ export function openLauncher(board: Board, opts: Open) {
   const plugBtn = $<HTMLButtonElement>("d-plugins");
   const drawPlugins = () => {
     plugBtn.hidden =
-      !!draft.host ||
       !capabilitiesOf(draft.agent).workspacePluginSelection ||
       (!plugins.list().length && draft.plugins === null);
     plugBtn.querySelector("span")!.textContent = plugins.flatLabel(draft.plugins);
@@ -651,7 +617,7 @@ export function openLauncher(board: Board, opts: Open) {
     baseName.textContent = t("launcher.loading");
     drawHint();
     try {
-      const got = await invoke("list_branches", { project: draft.project, host: draft.host ?? null });
+      const got = await invoke("list_branches", { project: draft.project });
       if (draft.project !== loadingProject) return;
       branches = got.all;
       localBranches = got.local ?? [];
@@ -756,37 +722,10 @@ export function openLauncher(board: Board, opts: Open) {
     if (issuePick.isOpen()) void issues.load().then(() => issuePick.isOpen() && issuePick.draw());
   });
 
-  // Remote projects are installed in Settings > Projects before launching (ADR 0101).
-  const drawMachine = () => {
-    machineButton.querySelector("span")!.textContent = draft.host ? remoteMachines.machineName(draft.host) : t("machines.local");
-    projectField.hidden = !onMachine().length;
-    branchField.hidden = !draft.project;
-  };
-  let drawProjectLabel = () => {};
-  dropdown(
-    machineButton,
-    () => [{ items: [["", t("machines.local")] as [string, string], ...remoteMachines.machines().map((m) => [m.id, m.name] as [string, string])] }],
-    () => draft.host ?? "",
-    (id) => {
-      draft.host = id || undefined;
-      draft.extras = [];
-      const first = onMachine().some((p) => p.id === draft.project) ? draft.project : onMachine()[0]?.id ?? "";
-      draft.project = first;
-      drawProjectLabel();
-      drawMachine();
-      drawAccount();
-      drawMcp(); drawPlugins();
-      if (first) loadBranches();
-      drawExtras();
-      drawHint();
-    },
-  );
-  const forgetMachines = remoteMachines.onChange(() => { drawHint(); drawAccount(); drawMachine(); });
-
   // Changing projects refreshes the branch base and conflict labels.
-  drawProjectLabel = dropdown(
+  dropdown(
     $("d-project"),
-    () => [{ items: onMachine().map((p) => [p.id, p.name] as [string, string]) }],
+    () => [{ items: board.projects.map((p) => [p.id, p.name] as [string, string]) }],
     () => draft.project,
     (id) => {
       draft.project = id;
@@ -799,7 +738,6 @@ export function openLauncher(board: Board, opts: Open) {
       prompt.focus();
     },
   );
-  drawMachine();
   drawExtras();
   drawSwitches();
   if (draft.project) loadBranches();
@@ -867,7 +805,6 @@ export function openLauncher(board: Board, opts: Open) {
 
   const hide = () => {
     menu.close();
-    forgetMachines();
     forgetCatalog();
     forgetAccounts();
     forgetMcp();
@@ -885,14 +822,13 @@ export function openLauncher(board: Board, opts: Open) {
   });
   const submit = () => {
     if (taken || receiving || choiceProblem()) return;
-    if (!draft.host && !accounts.selected(draft.agent)) { accounts.openPicker(draft.agent); return; }
+    if (!accounts.selected(draft.agent)) { accounts.openPicker(draft.agent); return; }
     // An empty branch tells the backend to use the repository's current checkout.
     if (!draft.newBranch && !draft.worktree) draft.branch = "";
     if (!draft.newBranch && draft.worktree && !draft.branch) return;
     draft.prompt = seed ? issueBlock(seed, prompt.value) : prompt.value;
     // Derive the title from the issue, then prompt, then branch.
     draft.title = draft.title || summarize(prompt.value) || draft.branch || projectName();
-    if (draft.host) { draft.mcp = null; draft.plugins = null; draft.kickoff = ""; draft.conversation_mode = "terminal"; }
     hide();
     go(draft);
   };

@@ -99,9 +99,7 @@ keep local branches safe. But they do not follow subsequent pushes.
 
 - `POST /webhooks/github` examines `X-Hub-Signature-256` against the webhook
   secret of the App. It ignores duplicate `X-GitHub-Delivery` IDs. It processes
-  the notification metadata during the request. Optional supervisor callbacks
-  use the different saved delivery queue of
-  [ADR 0106](0106-workspace-supervision.md).
+  the notification metadata during the request.
 - The recipients are Cloud users with an `identities.uid` in the payload. The
   payload can have that UID for these persons:
   - the PR or issue author

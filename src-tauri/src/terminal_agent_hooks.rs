@@ -117,24 +117,6 @@ struct Identity {
     nonce: String,
 }
 
-/// What a remote hook needs to reach this app's bridge (ADR 0101). It holds the bridge
-/// credential, so it never leaves this process.
-#[derive(Clone)]
-pub(crate) struct RelayTarget {
-    socket: String,
-    token: String,
-    nonce: String,
-}
-
-#[cfg(test)]
-pub(crate) fn test_relay_target() -> RelayTarget {
-    RelayTarget {
-        socket: "/tmp/prometeu-test-socket".into(),
-        token: "token".into(),
-        nonce: "nonce".into(),
-    }
-}
-
 /// Keep this guard alive for exactly one agent process. Dropping it invalidates old hooks, stops
 /// the listener and removes its socket and configuration, including after a failed spawn.
 pub struct HookBridge {
@@ -315,52 +297,6 @@ impl HookBridge {
             configure_codex_hooks(command, hook_probe.ok_or_else(failure)?, &helper)?;
         }
         self.configure_with_executable(command, executable)
-    }
-
-    /// Configure a CLI that runs on a remote machine (ADR 0101): `helper` is the hook command on
-    /// that machine and `socket` is where it reaches the machine's host. Returns the Claude
-    /// invocation settings, which the caller writes on the machine and passes with `--settings`.
-    /// Only Claude is supported remotely.
-    pub(crate) fn configure_remote(
-        &self,
-        command: &mut Command,
-        version: &str,
-        helper: &str,
-    ) -> Result<Value, String> {
-        if self.identity.provider != ProviderId::Claude
-            || !supported_version(self.identity.provider, version)
-        {
-            return Err(i18n::t("err.terminalAgent.version"));
-        }
-        let _ = self.native_version.set(version.trim().to_owned());
-        command
-            .env(TOKEN_ENV, &self.token)
-            .env(SESSION_ENV, &self.identity.session)
-            .env(NONCE_ENV, &self.identity.nonce)
-            .env(PROVIDER_ENV, provider_key(self.identity.provider)?);
-        Ok(claude_config(helper))
-    }
-
-    pub(crate) fn relay_target(&self) -> Result<RelayTarget, String> {
-        Ok(RelayTarget {
-            socket: self
-                .directory
-                .join("socket")
-                .to_str()
-                .ok_or_else(failure)?
-                .to_owned(),
-            token: self.token.clone(),
-            nonce: self.identity.nonce.clone(),
-        })
-    }
-
-    /// Record the native version of a remote CLI this bridge observes without starting it.
-    pub(crate) fn adopt_remote(&self, version: &str) -> Result<(), String> {
-        if !supported_version(self.identity.provider, version) {
-            return Err(i18n::t("err.terminalAgent.version"));
-        }
-        let _ = self.native_version.set(version.trim().to_owned());
-        Ok(())
     }
 
     /// Install persistent invocation instructions where native discovery loads them before any
@@ -677,38 +613,6 @@ fn run_observer(antigravity_event: Option<&str>) -> Result<(), String> {
     )
 }
 
-/// Forward one hook that ran on a remote machine (ADR 0101) to the bridge of the conversation
-/// that owns it, as if its helper had run here. `variables` are the hook process's
-/// `PROMETEU_TERMINAL_HOOK_*` values; the bridge's own socket, credential and process nonce
-/// replace the remote ones, since this app's bridge outlives no app restart while the remote
-/// process does. Returns what the remote helper must print: a decision, or nothing. Setting
-/// `resolved` while a permission request waits withdraws it: another computer answered it.
-pub(crate) fn relay(
-    target: &RelayTarget,
-    variables: &std::collections::HashMap<String, String>,
-    payload: &[u8],
-    resolved: Option<&AtomicBool>,
-) -> Result<Vec<u8>, String> {
-    let environment = |key: &str| match key {
-        SOCKET_ENV => Some(target.socket.clone()),
-        TOKEN_ENV => Some(target.token.clone()),
-        NONCE_ENV => Some(target.nonce.clone()),
-        _ => variables.get(key).cloned(),
-    };
-    let mut decision = Vec::new();
-    observe(
-        &environment,
-        None,
-        payload,
-        resolved,
-        &mut |bytes: &[u8]| {
-            decision.extend_from_slice(bytes);
-            Ok(())
-        },
-    )?;
-    Ok(decision)
-}
-
 type Environment<'a> = &'a dyn Fn(&str) -> Option<String>;
 
 fn observe(
@@ -958,10 +862,41 @@ fn normalize(identity: &Identity, payload: &Value) -> Result<NativeHookEvent, St
     })
 }
 
-/// The host launches Claude for agents with the same settings, so either side can observe a
-/// conversation the other started (ADR 0103).
+/// Claude's settings layer that routes every observed hook to `helper`.
 fn claude_config(helper: &str) -> Value {
-    prometeu_host::claude_hook_settings(helper)
+    let hooks = [
+        "SessionStart",
+        "UserPromptSubmit",
+        "Stop",
+        "PermissionRequest",
+        "PreToolUse",
+        "PostToolUse",
+        "PostToolUseFailure",
+        "SessionEnd",
+        "StopFailure",
+        "Notification",
+        "SubagentStart",
+        "SubagentStop",
+    ]
+    .into_iter()
+    .map(|name| {
+        let timeout = if name == "PermissionRequest" {
+            DECISION_WAIT.as_secs() + 5
+        } else {
+            3
+        };
+        (
+            name.to_string(),
+            json!([{"hooks":[{"type":"command","command":helper,"timeout":timeout}]}]),
+        )
+    })
+    .collect::<Map<_, _>>();
+    // This terminal is owned by Prometeu. Claude also gates its native OSC 7501 capability
+    // on this title preference. A private invocation layer enables the status channel without
+    // modifying user settings; the verified native bool parser treats "0" as false.
+    // In this verified build eager flush awaits the transcript write queue before the engine's
+    // final result reaches the TUI. The observer still requires persisted final content.
+    json!({"hooks": hooks, "env": {"CLAUDE_CODE_DISABLE_TERMINAL_TITLE": "0", "CLAUDE_CODE_EAGER_FLUSH": "1"}})
 }
 
 fn cursor_config(helper: &str) -> Value {
@@ -1386,7 +1321,6 @@ mod tests {
 
     #[test]
     fn claude_waits_for_decisions_as_long_as_this_app_does() {
-        assert_eq!(DECISION_WAIT.as_secs(), prometeu_host::DECISION_WAIT_SECS);
         let settings = claude_config("helper");
         let permission = &settings["hooks"]["PermissionRequest"][0]["hooks"][0];
         assert_eq!(permission["command"], "helper");

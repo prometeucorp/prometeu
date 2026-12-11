@@ -8,7 +8,7 @@ rust-version = "1.88"
 default-run = "Prometeu"
 
 [workspace]
-members = ["crates/oauth", "crates/git", "crates/files", "crates/core", "crates/process", "crates/profiles", "crates/tools", "crates/protocols", "crates/host"]
+members = ["crates/oauth", "crates/git", "crates/files", "crates/core", "crates/process", "crates/profiles", "crates/tools", "crates/protocols"]
 resolver = "2"
 
 [[bin]]
@@ -24,7 +24,6 @@ prometeu-git = { path = "crates/git" }
 prometeu-core = { path = "crates/core" }
 prometeu-files = { path = "crates/files" }
 prometeu-protocols = { path = "crates/protocols" }
-prometeu-host = { path = "crates/host" }
 prometeu-process = { path = "crates/process" }
 prometeu-profiles = { path = "crates/profiles" }
 prometeu-tools = { path = "crates/tools" }

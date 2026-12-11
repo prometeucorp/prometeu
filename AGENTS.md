@@ -70,7 +70,7 @@ you know the path, open it directly.
   caller gives (ADR 0085).
 - `src-tauri/crates/process/`, `profiles/`, `tools/`, `files/`, `git/`,
   `protocols/` and `oauth/`: native adapters without Tauri. The desktop composes
-  them. `prometeu-host` uses core and process again.
+  them.
 - `src-tauri/src/main.rs`: the composition root of the desktop. `chat.rs`,
   `chat/host.rs` and `session/launch.rs` compose conversations from core
   services.
@@ -82,9 +82,6 @@ you know the path, open it directly.
   file storage.
 - `src-tauri/src/accounts.rs` and `account_login.rs`: the account facade of the
   desktop and the native authentication.
-- `src-tauri/crates/host/` and `src-tauri/src/remote/`: the SSH daemon for the
-  remote machine, its desktop connection, the installer and the remote
-  workspaces (ADR 0101).
 - `src/team.ts`: the desktop shell for collaboration (team.json, organizations,
   Tauri ports, facade).
 - `src/team-member.ts` and `src/team-*.ts`: the portable core of collaboration

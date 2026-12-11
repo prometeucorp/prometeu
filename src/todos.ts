@@ -5,17 +5,15 @@ import { button, input, select } from "./ui";
 import { issueRefresh } from "./issues-controls";
 import { toolbar } from "./components/compositions";
 import { empty, h, template } from "./util";
-import type { MachineView } from "./machines";
-import { draftAfterCreate, followConnection, locationOptions, locationPhase, titleProblem, todoScreen, todoState, todoStatuses, type Todo, type WriteOutcome } from "./todos-model";
+import { draftAfterCreate, titleProblem, todoScreen, todoState, todoStatuses, type Todo, type WriteOutcome } from "./todos-model";
 
 type Context = { say: (message: string, error?: boolean) => void };
 
-/// Tasks > To-dos: the person's standalone list. It works without Linear or GitHub. The selector
-/// shows which computer keeps the list; agents reach the same list through the Prometeu MCP.
+/// Tasks > To-dos: the person's standalone local list. It works without Linear or GitHub; agents
+/// reach the same list through the built-in Prometeu MCP.
 export function todoList(host: HTMLElement, ctx: Context) {
   let visible = false;
   let stale = true;
-  let machines: MachineView[] = [];
   const state = todoState(invoke, () => draw());
 
   const bar = h("div", "subbar ibar todo-bar");
@@ -33,30 +31,15 @@ export function todoList(host: HTMLElement, ctx: Context) {
     else title.removeAttribute("aria-invalid");
     drawControls();
   });
-  const location = select("", [["", t("todos.location.here")]], { track: "todos.location" });
-  location.control.classList.add("task-filter");
-  location.control.setAttribute("aria-label", t("todos.location.label"));
-  location.control.title = t("todos.location.hint");
-  location.onchange = () => void move(location.value || null);
   const meta = h("span", "imeta"); meta.setAttribute("role", "status");
   const refresh = issueRefresh(t("issues.refresh"), () => void state.load());
   refresh.dataset.track = "todos.refresh";
-  bar.append(toolbar([titleField, add], [meta, location.control, refresh]));
+  bar.append(toolbar([titleField, add], [meta, refresh]));
   const list = h("div", "ilist todo-list"); list.id = "todo-list";
   list.setAttribute("aria-labelledby", "issues-provider-todos");
   host.append(bar, list);
 
   void listen("todos", () => { stale = true; if (visible) void state.load(); });
-  // A connection change of the machine that keeps the list makes the shown list old: offline, it
-  // must show the error; back online, it must show what host agents changed meanwhile.
-  let phase: string | null = null;
-  void listen<MachineView[]>("machines", ({ payload }) => {
-    machines = payload;
-    const follow = followConnection(phase, machines, state.view()?.machine ?? null);
-    phase = follow.phase;
-    if (follow.reload) { stale = !visible; if (visible) void state.load(); }
-    drawControls();
-  });
 
   function report(outcome: WriteOutcome) {
     if (outcome.kind === "failed") ctx.say(fromBack(outcome.error), true);
@@ -77,16 +60,9 @@ export function todoList(host: HTMLElement, ctx: Context) {
     title.value = draftAfterCreate(outcome, submitted, title.value); drawControls();
   }
 
-  async function move(machine: string | null) {
-    report(await state.locate(machine));
-  }
-
   function drawControls() {
     const view = state.view();
     const busy = state.busy();
-    const selected = view?.machine ?? null;
-    location.setOptions(locationOptions(machines, selected, t("todos.location.here"), t("todos.location.removed")), selected ?? "");
-    location.control.disabled = busy;
     // Writes need a list that answers; a failed read shows why in the list area.
     const writable = !!view?.items;
     add.disabled = busy || !writable || titleProblem(title.value) !== null;
@@ -102,10 +78,7 @@ export function todoList(host: HTMLElement, ctx: Context) {
     list.setAttribute("aria-busy", String(state.loading() || state.busy()));
     if (screen.kind === "loading") { list.replaceChildren(); return; }
     if (screen.kind === "error") {
-      // Selecting the machine again also makes its host serve the list after another desktop
-      // moved it away (todos_not_here); for this computer it only reads again.
-      const machine = state.view()?.machine ?? null;
-      list.replaceChildren(empty(t("todos.failed.title"), screen.message, [t("issues.failed.action"), () => void (machine ? move(machine) : state.load()), "todos.retry"]));
+      list.replaceChildren(empty(t("todos.failed.title"), screen.message, [t("issues.failed.action"), () => void state.load(), "todos.retry"]));
       return;
     }
     if (screen.kind === "empty") { list.replaceChildren(empty(t("todos.empty.title"), t("todos.empty.body"))); return; }
@@ -131,7 +104,6 @@ export function todoList(host: HTMLElement, ctx: Context) {
   return {
     show() {
       visible = true; host.hidden = false;
-      void invoke("machines").then(found => { machines = found; phase = locationPhase(machines, state.view()?.machine ?? null); drawControls(); }).catch(() => {});
       draw();
       if (stale || !state.view()) { stale = false; void state.load(); }
     },

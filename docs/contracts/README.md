@@ -24,10 +24,8 @@ limits between processes or layers.
 - [Local persistence](persistence.md) — The local formats of the board, the transcripts and the accounts, their migrations and their recovery.
 - [Plugin hub contract](plugin-marketplace.md) — The hub, the portable package and the adaptation for each provider.
 - [Product analytics](product-analytics.md) — The PostHog event words, the payload, the installation identity and the rules for new events.
-- [Standalone to-do list](todos.md) — The to-do list in Tasks, the computer that keeps it, its file, the IPC commands and the MCP tools of the desktop and of the host.
+- [Standalone to-do list](todos.md) — The local to-do list in Tasks, its file, the IPC commands and the desktop MCP tools.
 - [Relay protocol v4](relay-v4.md) — Encrypted collaboration and trust on first contact (TOFU).
-- [Remote host protocol](remote-host.md) — The installation, the SSH connection, and the NDJSON methods and events of `prometeu-host`.
-- [Workspace supervision](supervision.md) — Host events, supervisor bindings and generic signed webhooks through the Cloud.
 - [Desktop release and update contract](releases.md) — Desktop packages, the updater manifest and which installer owns an installation.
 - [Local telemetry and insights](telemetry.md) — Local events without content, usage measurements, the SQLite storage and the insight queries.
 - [Native Claude decisions](native-claude-decisions.md) — Explicit hook responses for one generation, together with the native permission dialog.

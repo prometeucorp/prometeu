@@ -459,7 +459,6 @@ pub fn clone_project(app: AppHandle, source: String, directory: String) -> Resul
         )
     };
     publish(&app);
-    std::thread::spawn(move || crate::remote::fill_origins(&app, None));
     Ok(project)
 }
 

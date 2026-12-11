@@ -251,14 +251,10 @@ current Desktop consumers supply the callback and keep their behavior.
 ## Project management
 
 Settings > Projects makes the shared toolbar, the item rows and the empty state
-from the board projects that the person added. When a person selects a computer, the page
-filters by `Project.host`. It does not merge origin aliases. The saved
-`projects` destination opens this page. The machine preparation and the Claude
-login stay in Work and team > Remote machines.
+from the board projects that the person added. The saved `projects` destination
+opens this page.
 
-The registration of a remote folder and the clone of a repository use shared
-form dialogs from `src/projects.ts`. The launcher also opens these dialogs, and
-it does not discard its task draft. If the registration adds only some folders, it
-keeps the folders that it added. After a failure, the clone keeps the URL
-and the destination. While the write continues, the dialog cannot close. No
-stored format or IPC format changes.
+The clone of a repository uses a shared form dialog from `src/projects.ts`. The
+launcher also opens this dialog, and it does not discard its task draft. After
+a failure, the clone keeps the URL and the destination. While the write
+continues, the dialog cannot close. No stored format or IPC format changes.

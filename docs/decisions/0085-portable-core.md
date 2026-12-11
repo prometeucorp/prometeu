@@ -45,15 +45,13 @@ operations. It has no Tauri, file system, subprocess, socket or OS dispatch
 code. Its manifest accepts only serialization and UUID libraries. Each boundary
 specifies ports that the application owns. Each port has only the functions
 that its callers use. There is no general method dispatcher, service locator, universal
-`Platform` object or ambient singleton. The composition roots select the
-implementations. These roots are `src-tauri/src/main.rs` and the host for
-remote machines of [ADR 0101](0101-remote-machines.md). Native requests, for
+`Platform` object or ambient singleton. The composition root
+`src-tauri/src/main.rs` selects the implementations. Native requests, for
 example a prepared `Command`, are general parameters that stay in the adapter.
 They do not go through IPC.
 
 The table below shows the adapters of the desktop. It includes the crates
-without Tauri that use the core. The host for remote machines shares only
-`prometeu-core` and `prometeu-process` from the workspace.
+without Tauri that use the core.
 
 | Boundary | Core ports | Desktop adapter |
 | --- | --- | --- |

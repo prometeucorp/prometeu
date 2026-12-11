@@ -533,13 +533,11 @@ of the composer keeps its behavior. An older frontend that does not send it
 continues to operate. `crates/files/src/search.rs` examines that folders cannot
 push out files.
 
-In the view of a local project, Command-F (Control-F on other systems) opens
-the same search. It sends the ID of the selected project. Thus all results come
-from the registered clone of that project. A project on a remote machine has no
-project view. Its heading in the sidebar opens the workspace launcher. Thus
-Command-F does not search the files of a remote project. Prometeu does not make
-a workspace, a checkout or a file for the search. The command and its arguments
-did not change.
+In the view of a project, Command-F (Control-F on other systems) opens the same
+search. It sends the ID of the selected project. Thus all results come from the
+registered clone of that project. Prometeu does not make a workspace, a
+checkout or a file for the search. The command and its arguments did not
+change.
 
 `read_bytes` returns an `ArrayBuffer` with the full regular file, with a maximum
 of 100 MiB. It does not return a buffer that is not complete.
@@ -664,50 +662,9 @@ stopped, and a quit sends no event. Thus sessions stay after a quit. The browser
 mock keeps the same rules in memory. Tests: `src-tauri/src/terminal_sessions.rs`,
 `src/terminals.test.ts` and `fixtures/backend-contract.json`.
 
-## Remote machines
-
-`remote.rs` keeps the remote machines
-([ADR 0101](../decisions/0101-remote-machines.md)). The `machines` event sends
-the full list after each connection change.
-
-| Command | Arguments | Effect |
-| --- | --- | --- |
-| `machines` | none | `[{ id, name, ssh, limits, phase, detail, host, update_pending, claude?, codex?, agents? }]`. `codex` is `{ installed, version, supported, loggedIn, minimum }`. `agents` is `{ enabled, socket, serving, error }`, and the app reads it after each attachment. `phase` is `offline`, `connecting`, `connected`, `not_installed`, `replaced` or `failed`. `host` is the ready frame of the host. |
-| `machine_save` | `machine: { id?, name, ssh, limits }` | adds or edits a machine and connects again. It rejects an `ssh` that is not one argument (`err.remote.destination`) and limits that do not agree with the systemd syntax (`err.remote.limits`). |
-| `machine_remove` | `id` | deletes the machine and its projects. It refuses with `err.remote.inUse` while a workspace operates there. |
-| `machine_install` | `id` | installs or replaces the host build. Then it waits a maximum of 20 s for the connection. |
-| `machine_connect` | `id` | tries the connection again immediately |
-| `machine_stats` | `id` | the `stats` of the host for the workspaces of that machine |
-| `machine_claude_status` | `id` | `{ installed, loggedIn, email, method }` from `claude auth status` on the machine. The app also refreshes it after each attachment and sends it as `claude` in `machines`. |
-| `machine_claude_login` | `id` | runs `claude auth login --claudeai` in a host terminal. It returns the authorization link (`claude.ai`/`claude.com`, `/oauth/authorize`) when the terminal shows it fully, in a maximum of 30 s. |
-| `machine_claude_code` | `id`, `code` | writes the code to that login, waits a maximum of 90 s for it to exit and returns the new status. It returns `err.remote.loginExpired` if there is no login that is not complete. |
-| `machine_claude_login_cancel` | `id` | stops the login that is not complete |
-| `machine_codex_login` | `id` | reads the Codex status of the machine and sends it as `codex` in `machines`. It returns `null` if Codex is signed in. If Codex is not installed or not supported, it fails with the error of the launch. It records the attempt with its connection and SSH destination before it opens the terminal. Then it stops an earlier sign-in of this computer on the machine and runs `codex login --device-auth` in a host terminal. In a maximum of 30 s, it returns `{ url, code }`: the `https://auth.openai.com/codex/device` link and the one-time code. Else it fails with `err.remote.codexLoginStart`. It does not send other output of the CLI ([ADR 0105](../decisions/0105-codex-on-remote-machines.md)). |
-| `machine_codex_login_wait` | `id` | waits a maximum of 16 minutes for the exit of that sign-in. Then it reads the Codex status again, sends it in `machines` and returns it if Codex is signed in. Else it fails with `err.remote.codexLoginExpired`, `err.remote.codexLoginFailed` or `err.remote.codexLoginCancelled`. It fails with `err.remote.loginExpired` if no sign-in is in progress. |
-| `machine_codex_login_cancel` | `id` | stops the sign-in that is not complete and its terminal on the machine. This also applies to a sign-in before it returns its challenge. If the machine is offline, the desktop stops the terminal after the next attachment to the same SSH destination. If that cleanup fails, the desktop keeps it and tries again while the connection continues. |
-| `machine_agents_enable` | `id`, `rotate` | runs `agents setup --json` (with `--rotate` on request) on the machine. It waits a maximum of 8 s for the socket to answer or fail. Then it returns `{ config, preview, moved_from }`. `config` is a local stdio MCP configuration with the token, for a copy. `preview` hides the token for the screen. Settings does not store these values. The setup does not change the permissions of the home folder or configure the deployment infrastructure (ADR 0103). |
-| `machine_agents_disable` | `id` | runs `agents disable` on the machine. The host closes the agent socket. |
-| `remote_add_project` | `machine`, `path` (absolute), `url?` | if `url` is given, clones it into `path`. It registers the root of the repository as a project with `host` and returns it. |
-| `remote_list_dir` | `machine`, `path?` | `{ path, home, entries: [{ name, git }] }`: the visible subfolders of the folder (the home folder without `path`). `git` is set on repositories. The launcher uses it to show the folders, and it registers the selected repositories one by one. |
-
-`create_workspace` with `draft.host` makes the workspace on that machine and
-sets the terminal mode. Its `draft.project` can be a remote project ID or a
-local project ID. For a local project, the workspace uses the clone on the
-machine with the same origin. If there is no clone, the preparation first clones
-the `origin` of the local project into `~/code/<folder>`. Without an origin,
-the result is `err.remote.noOrigin`. If that folder contains a different item,
-the result is `err.remote.cloneTaken`.
-
-`list_branches` accepts an optional `host`. It runs Git on the machine for a
-remote project ID, or for the clone of a local project on the machine. The app
-rejects agents without the `remoteMachines` capability, more repositories
-and delegated creation. Remote workspaces do not have file, Git, diff, dock or
-script commands at this time. The interface hides those panels. The browser mock
-implements each command in memory.
-
 ## Standalone to-do list
 
-`todos`, `todo_create`, `todo_set_status` and `todos_locate` read and change the
+`todos`, `todo_create` and `todo_set_status` read and change the local
 to-do list of Tasks. The [to-do contract](todos.md#desktop-ipc) gives their
 arguments, results and errors.
 

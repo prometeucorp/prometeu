@@ -182,12 +182,10 @@ or the contract. Add the term to this list in the same change.
 | `profile` | A set of settings for an agent account or a tool. |
 | `setting` | A value that a person can change in Settings. |
 | `relay` | The Cloudflare Worker that sends encrypted messages between devices. |
-| `Prometeu Cloud` | The optional service for accounts, organizations, shared sessions and supervision. |
+| `Prometeu Cloud` | The optional service for accounts, organizations and shared sessions. |
 | `organization` | A group of Prometeu Cloud accounts that share a catalog. |
 | `companion device` | A device that follows a shared session. The session stays on the Mac of the owner. |
 | `owner` | The person who has the Mac that operates a shared session. |
-| `remote machine` | A computer that Prometeu connects to through SSH. |
-| `host` | The `prometeu-host` daemon on a remote machine. |
 | `contract` | A document in `docs/contracts/` that specifies a format or a guarantee. |
 | `ADR` | An architecture decision record in `docs/decisions/`. |
 | `adapter` | Code that changes an external protocol into the internal format. |
@@ -219,7 +217,6 @@ or the contract. Add the term to this list in the same change.
 | `discovery`, `provenance` | How Prometeu finds a tool, and where a tool in the picker comes from. |
 | `one-time code` | The short value that the device sign-in of an agent CLI shows. The person types it on the web page of the provider. |
 | `connector` | An MCP server of a claude.ai account. |
-| `onboarding`, `provisioning` | The setup flow of the remote MCP, and the procedure that configures event publication for a remote host. |
 | `conflict` | A disagreement between revisions that git, the review store or the Cloud catalog reports. |
 | `mention`, `feed` | A reference to a person with `@login`, and the list of Cloud notifications. |
 | `peer`, `presence`, `security code` | A different device in a shared session, the event that tells which members are online, and the code that persons compare to confirm a key. |
