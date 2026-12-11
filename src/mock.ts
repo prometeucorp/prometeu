@@ -1043,47 +1043,13 @@ const mockGitHubFeed: import("./types").GitHubNotification[] = [
   { id: "4", kind: "ci_failed", repository: "prometeucorp/prometeu", number: 436, subject: "pr", actor: "mock-user", target: "workflow_run", target_id: "79", url: "https://github.com/prometeucorp/prometeu/actions/runs/79", created_at: "2026-10-05T10:20:00Z" },
 ];
 
-const mockSupervisors = new Map<string, NonNullable<import("./machine-supervision").SupervisionOptions["supervisor"]>>();
-const mockSupervisedMachines = new Set<string>();
-function mockEnableEvents(id: string, setup: import("./machine-supervision").SupervisionSetup) {
-  if (!mockMachines.some(machine => machine.id === id && machine.phase === "connected")) throw 'i18n:{"code":"err.remote.offline"}';
-  if (!mockCloud().user) throw 'i18n:{"code":"err.catalog.disconnected"}';
-  if (setup.account !== `${mockCloud().origin}#${mockCloud().user!.id}`) throw 'i18n:{"code":"err.supervision.changed"}';
-  let mockSupervisor = mockSupervisors.get(setup.account);
-  if (mockSupervisor && (setup.supervisor_id !== mockSupervisor.id || setup.supervisor_revision !== mockSupervisor.revision)) throw 'i18n:{"code":"err.supervision.changed"}';
-  if (!mockSupervisor) {
-    if (!setup.destination?.url.startsWith("https://") || setup.destination.signing_secret.length < 16) throw 'i18n:{"code":"err.supervision.invalid"}';
-    const { name, url, webhook_protocol } = setup.destination;
-    mockSupervisor = { id: crypto.randomUUID(), revision: "a".repeat(64), name, url, webhook_protocol, enabled: true };
-    mockSupervisors.set(setup.account, mockSupervisor);
-  }
-  mockSupervisedMachines.add(id);
-}
-/** The Codex sign-ins in progress in the mock: each ends its wait as cancelled. */
-const mockCodexLogins = new Map<string, (reason: "cancelled") => void>();
-let mockMachines: import("./machines").MachineView[] = [];
-const mockClients: import("./machine-clients").MachineClient[] = [
-  { device: "mock-this-mac", label: "This Mac", connected: 1_700_000_000, current: true },
-  { device: "mock-other-mac", label: "Other Mac", connected: 1_700_000_600, current: false },
-];
-
-/// The browser keeps one to-do list for this computer and one for each mock machine. A machine
-/// list answers only while that machine is connected, as the host does.
+/// The browser keeps one local to-do list.
 type MockTodo = import("./todos-model").Todo;
-function mockTodos(machine: string | null): MockTodo[] {
-  return JSON.parse(localStorage.getItem(`mock:todos:${machine ?? ""}`) ?? "[]");
+function mockTodos(): MockTodo[] {
+  return JSON.parse(localStorage.getItem("mock:todos:") ?? "[]");
 }
-function mockTodoList() {
-  const machine = localStorage.getItem("mock:todos:machine") || null;
-  if (machine) {
-    const found = mockMachines.find(m => m.id === machine);
-    if (!found) throw 'i18n:{"code":"todos.err.machine_unknown"}';
-    if (found.phase !== "connected") throw 'i18n:{"code":"todos.err.machine_offline"}';
-  }
-  return { machine, items: mockTodos(machine) };
-}
-function saveMockTodos(machine: string | null, items: MockTodo[]) {
-  localStorage.setItem(`mock:todos:${machine ?? ""}`, JSON.stringify(items));
+function saveMockTodos(items: MockTodo[]) {
+  localStorage.setItem("mock:todos:", JSON.stringify(items));
   emit("todos", null);
 }
 function mockTodoTitle(raw: string) {
@@ -1096,34 +1062,25 @@ function mockTodoTitle(raw: string) {
 const mockCommands: IpcHandlers = {
   todos() {
     try {
-      const { machine, items } = mockTodoList();
-      return { machine, items, error: null };
+      return { items: mockTodos(), error: null };
     } catch (error) {
-      return { machine: localStorage.getItem("mock:todos:machine") || null, items: null, error: String(error) };
+      return { items: null, error: String(error) };
     }
   },
   todo_create({ title }) {
-    const { machine, items } = mockTodoList();
+    const items = mockTodos();
     const now = Math.floor(Date.now() / 1000);
     const todo: MockTodo = { id: crypto.randomUUID(), title: mockTodoTitle(title), status: "todo", created_at: now, updated_at: now };
-    saveMockTodos(machine, [...items, todo]);
+    saveMockTodos([...items, todo]);
     return todo;
   },
   todo_set_status({ id, status }) {
-    const { machine, items } = mockTodoList();
+    const items = mockTodos();
     const todo = items.find(item => item.id === id);
     if (!todo) throw 'i18n:{"code":"todos.err.todo_not_found"}';
     if (todo.status !== status) Object.assign(todo, { status, updated_at: Math.floor(Date.now() / 1000) });
-    saveMockTodos(machine, items);
+    saveMockTodos(items);
     return todo;
-  },
-  todos_locate({ machine }) {
-    const target = machine && mockMachines.find(m => m.id === machine);
-    if (machine && !target) throw 'i18n:{"code":"todos.err.machine_unknown"}';
-    if (target && target.phase !== "connected") throw 'i18n:{"code":"todos.err.machine_offline"}';
-    if (machine) localStorage.setItem("mock:todos:machine", machine); else localStorage.removeItem("mock:todos:machine");
-    emit("todos", null);
-    return mockCommands.todos(undefined as never) as import("./todos-model").TodosView;
   },
   github_status() { return mockGitHubStatus(); },
   github_connect() {
@@ -1958,7 +1915,6 @@ const mockCommands: IpcHandlers = {
             approvals: true,
             userQuestions: true,
             attachments: true,
-            remoteMachines: true,
           },
         },
         {
@@ -1984,7 +1940,6 @@ const mockCommands: IpcHandlers = {
             approvals: true,
             userQuestions: true,
             attachments: true,
-            remoteMachines: true,
           },
         },
         {
@@ -1993,7 +1948,7 @@ const mockCommands: IpcHandlers = {
           accountNotice: t("account.cursor.notice"), models: [],
           capabilities: { initialPlanMode: true, resume: true, approvals: true, attachments: true,
             usageTokens: false, usageCost: false, contextWindow: false,
-            workspaceMcpSelection: true, workspacePluginSelection: false, compact: false, contextReport: false, userQuestions: true, remoteMachines: false },
+            workspaceMcpSelection: true, workspacePluginSelection: false, compact: false, contextReport: false, userQuestions: true },
         },
         {
           id: "antigravity", label: "Antigravity", installed: localStorage.getItem("mock:antigravityMissing") !== "1",
@@ -2002,7 +1957,7 @@ const mockCommands: IpcHandlers = {
           models: [],
           capabilities: { initialPlanMode: false, resume: true, approvals: false, attachments: true,
             usageTokens: true, usageCost: false, contextWindow: false,
-            workspaceMcpSelection: false, workspacePluginSelection: false, compact: false, contextReport: false, userQuestions: false, remoteMachines: false },
+            workspaceMcpSelection: false, workspacePluginSelection: false, compact: false, contextReport: false, userQuestions: false },
         },
       ],
     };
@@ -2352,7 +2307,6 @@ const mockCommands: IpcHandlers = {
     const repo = String(draft.project).split("/").pop() ?? "repo";
     const fresh = ws(id, draft.project, repo, draft.title || draft.branch, []);
     fresh.branch = draft.branch || "main";
-    if (draft.host) fresh.host = draft.host;
     if (!draft.worktree) {
       fresh.repo = fresh.worktree = board.projects.find(project => project.id === draft.project)?.path ?? draft.project;
       fresh.repos = [{ path: fresh.repo, name: repo, worktree: fresh.worktree, base: draft.base, pr: null }];
@@ -2625,139 +2579,6 @@ const mockCommands: IpcHandlers = {
     linear = { connected: false, can_assign: false, who: null, busy: false };
     emit("linear", linear);
     return linear;
-  },
-  machines() { return mockMachines; },
-  machine_save({ machine }) {
-    const id = machine.id || machine.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "machine";
-    const view: import("./machines").MachineView = { id, name: machine.name || machine.ssh, ssh: machine.ssh, limits: machine.limits, phase: "not_installed", detail: null, host: null, update_pending: false };
-    mockMachines = [...mockMachines.filter(m => m.id !== id), view];
-    emit("machines", mockMachines);
-    return view;
-  },
-  machine_remove({ id }) {
-    if (board.workspaces.some(ws => ws.host === id)) throw 'i18n:{"code":"err.remote.inUse"}';
-    mockMachines = mockMachines.filter(m => m.id !== id);
-    emit("machines", mockMachines);
-  },
-  machine_install({ id }) {
-    const machine = mockMachines.find(m => m.id === id);
-    if (!machine) throw 'i18n:{"code":"err.remote.unknown"}';
-    Object.assign(machine, { phase: "connected", agents: { enabled: false, socket: "/home/me/.prometeu-remote-agents/agents-v1.sock", serving: false, error: null }, claude: { installed: true, loggedIn: false, email: null, method: null }, codex: { installed: true, version: "codex-cli 0.169.0", supported: true, loggedIn: true, minimum: "0.169.0" }, host: { home: "/home/me", user: "me", os: "Linux", arch: "x86_64", version: "0.1.0", linger: true, scopes: true, executable: null, clients: true } });
-    emit("machines", mockMachines);
-    return machine;
-  },
-  machine_connect() {},
-  machine_claude_status({ id }) {
-    const machine = mockMachines.find(m => m.id === id);
-    return machine?.claude ?? { installed: true, loggedIn: false, email: null, method: null };
-  },
-  machine_claude_login() { return "https://claude.ai/oauth/authorize?mock"; },
-  machine_agents_enable({ id, supervision }) {
-    if (supervision) mockEnableEvents(id, supervision);
-    const machine = mockMachines.find(m => m.id === id);
-    if (!machine || machine.phase !== "connected") throw 'i18n:{"code":"err.remote.offline"}';
-    const home = machine.host?.home ?? "/home/me";
-    const dir = `${home}/.prometeu-remote-agents`;
-    machine.agents = { enabled: true, socket: `${dir}/agents-v1.sock`, serving: true, error: null };
-    emit("machines", mockMachines);
-    const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
-    const server = { command: `${dir}/prometeu-mcp`, args: ["mcp", "--socket", `${dir}/agents-v1.sock`],
-      env: { PROMETEU_AGENT_TOKEN: token, PROMETEU_AGENT_NAME: "agent", PROMETEU_AGENT_HOST_UID: "1000" } };
-    const masked = { ...server, env: { ...server.env, PROMETEU_AGENT_TOKEN: "•".repeat(16) } };
-    return { config: JSON.stringify({ mcpServers: { prometeu: server } }, null, 2),
-      preview: JSON.stringify({ mcpServers: { prometeu: masked } }, null, 2), moved_from: null };
-  },
-  machine_supervision_options() {
-    const cloud = mockCloud();
-    const account = cloud.user ? `${cloud.origin}#${cloud.user.id}` : null;
-    return { account, supervisor: account ? mockSupervisors.get(account) ?? null : null };
-  },
-  machine_supervision_enable({ id, setup }) { mockEnableEvents(id, setup); },
-  machine_supervision_test({ id }) {
-    if (!mockSupervisedMachines.has(id)) throw 'i18n:{"code":"err.supervision.unavailable"}';
-    return { status: "delivered" as const, failed: false };
-  },
-  machine_agents_disable({ id }) {
-    const machine = mockMachines.find(m => m.id === id);
-    if (machine) machine.agents = { enabled: false, socket: machine.agents?.socket ?? "", serving: false, error: null };
-    emit("machines", mockMachines);
-  },
-  machine_claude_code({ id, code }) {
-    if (code.trim() !== "mock-code") throw 'i18n:{"code":"err.remote.login","args":{"detail":"Invalid code"}}';
-    const machine = mockMachines.find(m => m.id === id);
-    const claude = { installed: true, loggedIn: true, email: "me@example.com", method: "claude.ai" };
-    if (machine) machine.claude = claude;
-    emit("machines", mockMachines);
-    return claude;
-  },
-  machine_claude_login_cancel() {},
-  machine_codex_login({ id }) {
-    const machine = mockMachines.find(m => m.id === id);
-    if (!machine || machine.phase !== "connected") throw 'i18n:{"code":"err.remote.offline"}';
-    if (machine.codex?.loggedIn) return null;
-    mockCodexLogins.get(id)?.("cancelled");
-    return { url: "https://auth.openai.com/codex/device", code: "MOCK-1234" };
-  },
-  machine_codex_login_wait({ id }) {
-    // The mock finishes the sign-in a moment later, as if the person entered the code.
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        mockCodexLogins.delete(id);
-        const machine = mockMachines.find(m => m.id === id);
-        const codex = { installed: true, version: "codex-cli 0.172.0", supported: true, loggedIn: true, minimum: "0.169.0" };
-        if (machine) machine.codex = codex;
-        emit("machines", mockMachines);
-        resolve(codex);
-      }, 1500);
-      mockCodexLogins.set(id, () => { clearTimeout(timer); mockCodexLogins.delete(id); reject('i18n:{"code":"err.remote.codexLoginCancelled"}'); });
-    });
-  },
-  machine_codex_login_cancel({ id }) { mockCodexLogins.get(id)?.("cancelled"); },
-  machine_stats() { return { workspaces: {}, memory_total: 16e9, memory_available: 12e9, load: 0.3, cpus: 4, terminals: 0 }; },
-  machine_terminals({ id }) {
-    if (!mockMachines.some(machine => machine.id === id && machine.phase === "connected")) throw 'i18n:{"code":"err.remote.offline"}';
-    return board.workspaces.filter(workspace => workspace.host === id).flatMap(workspace => workspace.tabs.map((tab, index) => ({
-      id: tab.id, workspace: workspace.id, pid: 1000 + index, unit: null, started: 1_700_000_000,
-      instance: agentTerminals.get(tab.id)?.generation ?? tab.id,
-      running: tab.status !== "desligada", code: tab.status === "desligada" ? 0 : null, seq: 0,
-    })));
-  },
-  machine_clients({ id }) {
-    if (!mockMachines.some(machine => machine.id === id && machine.phase === "connected")) throw 'i18n:{"code":"err.remote.offline"}';
-    return mockClients;
-  },
-  machine_client_detach({ id, device }) {
-    if (!mockMachines.some(machine => machine.id === id && machine.phase === "connected")) throw 'i18n:{"code":"err.remote.offline"}';
-    const index = mockClients.findIndex(client => client.device === device && !client.current);
-    if (index < 0) throw 'i18n:{"code":"machines.clients.gone"}';
-    mockClients.splice(index, 1);
-  },
-  machine_terminal_stop({ id, terminal, instance }) {
-    if (!mockMachines.some(machine => machine.id === id && machine.phase === "connected")) throw 'i18n:{"code":"err.remote.offline"}';
-    const tab = board.workspaces.filter(workspace => workspace.host === id).flatMap(workspace => workspace.tabs).find(tab => tab.id === terminal);
-    if (!tab) throw "unknown_terminal";
-    if (tab.status === "desligada" || instance !== (agentTerminals.get(terminal)?.generation ?? terminal)) throw 'i18n:{"code":"err.remote.processChanged"}';
-    tab.status = "desligada";
-    emit("board", board);
-    const running = agentTerminals.get(terminal);
-    if (running) emit("pty-closed", [terminal, 0, running.generation]);
-  },
-  remote_add_project({ machine, path }) {
-    const id = `remote:${machine}:${path}`;
-    const existing = board.projects.find(project => project.id === id);
-    if (existing) return existing;
-    const project = { id, name: path.split("/").pop() ?? path, path, host: machine };
-    board.projects.push(project);
-    emit("board", board);
-    return project;
-  },
-  remote_list_dir({ path }) {
-    const at = path || "/home/me";
-    const tree: Record<string, { name: string; git: boolean }[]> = {
-      "/home/me": [{ name: "code", git: false }, { name: "notes", git: false }],
-      "/home/me/code": [{ name: "api", git: true }, { name: "app", git: true }, { name: "sandbox", git: false }],
-    };
-    return { path: at, home: "/home/me", entries: tree[at] ?? [] };
   },
   add_project(args) {
     const existing = board.projects.find(project => project.path === args.path);

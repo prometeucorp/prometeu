@@ -52,10 +52,6 @@ pub struct Todo {
 pub struct TodoList {
     #[serde(default)]
     pub version: u32,
-    /// Only a remote host reads it: agents on the machine reach the list only while a desktop
-    /// selected this machine to keep it. The desktop's own list ignores it.
-    #[serde(default)]
-    pub enabled: bool,
     #[serde(default)]
     pub items: Vec<Todo>,
 }
@@ -119,8 +115,7 @@ pub trait TodoFile: Send + Sync {
     fn save(&self, bytes: &[u8]) -> Result<(), String>;
 }
 
-/// Serializes every read-modify-write of one list inside its process. Only one process owns each
-/// file: the desktop app for its list and the host daemon for the machine's list.
+/// Serializes every read-modify-write of the to-do list inside the desktop app process.
 pub struct TodoStore<F: TodoFile> {
     file: F,
     lock: Mutex<()>,
@@ -249,10 +244,10 @@ mod tests {
     #[test]
     fn older_files_without_optional_fields_still_load() {
         let list: TodoList = serde_json::from_str(
-            r#"{"items":[{"id":"a","title":"t","status":"completed","created_at":1,"updated_at":2,"future":1}]}"#,
+            r#"{"enabled":true,"items":[{"id":"a","title":"t","status":"completed","created_at":1,"updated_at":2,"future":1}]}"#,
         )
         .unwrap();
-        assert!(!list.enabled);
+        assert_eq!(list.version, 0);
         assert_eq!(list.items[0].status, Status::Completed);
     }
 

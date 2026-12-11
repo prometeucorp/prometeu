@@ -1,5 +1,4 @@
 import { isDelegatedWorkspace, workspaceHierarchy } from "./workspace-hierarchy";
-import { badge as machineBadge, creatorBadge } from "./machines";
 import { button } from "./ui";
 import { track } from "./analytics";
 import * as background from "./background";
@@ -241,12 +240,6 @@ export async function open(ws: Workspace, tab?: string) {
   if (first && !(await session.attach(first.id))) return;
   if (!stillHere(epoch, ws.id)) return;
   if (tab && first) invoke("focus_tab", { workspace: ws.id, tab: first.id });
-  // Remote workspaces show their conversations only (ADR 0101).
-  if (ws.host) {
-    showTerm();
-    ctx.redraw();
-    return;
-  }
   // Restore the previously selected file or diff view.
   const fs = files(ws.id);
   // A shell selected while the transcript was loading already owns the center and focus.
@@ -324,10 +317,6 @@ export function draw() {
       `<span class="sep">${icon("chevron-right", 12)}</span><span class="nm"></span>` +
       `<button class="branch" hidden>${icon("git-branch", 12)}<span></span></button>`;
   }
-  // Name the machine that runs a remote workspace next to its repository, and, separately, an agent that created it.
-  crumb.querySelectorAll(".machine-badge, .creator-badge").forEach((chip) => chip.remove());
-  const chips = [creatorBadge(ws.creator), machineBadge(ws.host)].filter((chip): chip is HTMLElement => !!chip);
-  crumb.querySelector(".nm")!.after(...chips);
   // Use a repository count and picker instead of crowding the header with every name.
   const many = !owner && ws.repos.length > 1;
   const who = crumb.querySelector<HTMLElement>(".who")!;
@@ -391,19 +380,6 @@ export function draw() {
     $("offbody").hidden = !ws.failed;
     if (ws.failed) $("offbody").textContent = fromBack(ws.failed);
     $("offpath").textContent = ws.worktree;
-    return;
-  }
-
-  // A remote machine owns the checkout (ADR 0101): its conversations run there, while this computer has no files,
-  // Git panel or docks for it yet.
-  if (ws.host) {
-    paintBranchName(ws.branch);
-    layout({ tabs: !ws.cleaned });
-    $("offline").hidden = !ws.cleaned;
-    $("offwave").hidden = true;
-    $("offbody").hidden = false;
-    $("offtitle").textContent = t("gone.title");
-    $("offbody").textContent = t("gone.body");
     return;
   }
 
@@ -697,7 +673,7 @@ const askBranch = debounce(400, async (id: string) => {
 });
 
 /// Diff and PR creation require a prepared local worktree, excluding remote, cleaned, and preparing workspaces.
-const diffable = (ws: Workspace) => !ws.remote && !ws.host && !ws.cleaned && !pending(ws);
+const diffable = (ws: Workspace) => !ws.remote && !ws.cleaned && !pending(ws);
 const hasDiff = () => {
   const ws = current();
   return !!ws && ws.id === openWs && diffable(ws);
@@ -1227,9 +1203,9 @@ function closeFinder() {
   finder = null;
 }
 
-/// The project view opens the file search of its clone. Remote clones have no project view.
+/// The project view opens the file search of its clone.
 export function findProjectFile(): boolean {
-  if (!proj || proj.host || openWs || shellSession) return false;
+  if (!proj || openWs || shellSession) return false;
   quickOpen(projectFind.hidden ? $("tabbar") : projectFind);
   return true;
 }
@@ -1237,7 +1213,7 @@ export function findProjectFile(): boolean {
 /// Command-F (Control-F outside macOS) searches the files of a local project. Text fields, the file
 /// viewer and terminals keep the key when they have focus, and open overlays such as the launcher keep it.
 export function projectFindKey(e: KeyboardEvent): boolean {
-  const place = findPlace(document, mac, !!proj && !proj.host && !openWs && !shellSession);
+  const place = findPlace(document, mac, !!proj && !openWs && !shellSession);
   return takesProjectFind(e, place) && findProjectFile();
 }
 
@@ -1524,7 +1500,7 @@ let proj: Project | null = null;
 export function openProject(project: Project) {
   leave();
   proj = project;
-  projectFind.hidden = !!project.host;
+  projectFind.hidden = false;
   tree.reset();
   $("wsView").hidden = false;
   const crumb = $("crumb");

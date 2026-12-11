@@ -62,7 +62,6 @@ mod platform;
 mod plugins;
 mod pty;
 mod recovery;
-mod remote;
 mod scripts;
 mod selection;
 mod session;
@@ -261,9 +260,6 @@ fn main() {
         .manage(background::State::default())
         .manage(usage::Service::new())
         .manage(machine::Service::new())
-        .manage(remote::Service::new())
-        .manage(remote::login::Logins::default())
-        .manage(remote::codex_login::CodexLogins::default())
         .invoke_handler(tauri::generate_handler![
             analytics::analytics_track,
             analytics::analytics_enabled,
@@ -434,7 +430,6 @@ fn main() {
             todos::todos,
             todos::todo_create,
             todos::todo_set_status,
-            todos::todos_locate,
             linear::linear_open,
             team::team_config,
             team::team_config_set,
@@ -459,30 +454,6 @@ fn main() {
             skills::skill_save,
             skills::skill_remove,
             kickoff::plugin_skills,
-            remote::machines,
-            remote::machine_save,
-            remote::machine_remove,
-            remote::machine_install,
-            remote::machine_connect,
-            remote::machine_stats,
-            remote::machine_terminals,
-            remote::machine_terminal_stop,
-            remote::machine_clients,
-            remote::machine_client_detach,
-            remote::machine_claude_status,
-            remote::supervision::machine_supervision_options,
-            remote::supervision::machine_supervision_enable,
-            remote::supervision::machine_supervision_test,
-            remote::agents::machine_agents_enable,
-            remote::agents::machine_agents_disable,
-            remote::login::machine_claude_login,
-            remote::login::machine_claude_code,
-            remote::login::machine_claude_login_cancel,
-            remote::codex_login::machine_codex_login,
-            remote::codex_login::machine_codex_login_wait,
-            remote::codex_login::machine_codex_login_cancel,
-            remote::workspace::remote_add_project,
-            remote::workspace::remote_list_dir,
         ])
         .setup(|app| {
             if let Some(window) = tauri::Manager::get_window(app, "main") {
@@ -499,8 +470,6 @@ fn main() {
             file_drop::install(app.handle())?;
             machine::watch(app.handle().clone());
             usage::watch(app.handle().clone());
-            todos::start(app.handle());
-            remote::start(app.handle());
             Ok(())
         })
         .on_webview_event(file_drop::on_webview_event)

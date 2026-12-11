@@ -48,10 +48,6 @@ Run Claude Code, Codex, Cursor CLI and Antigravity agents in parallel — each i
   necessary next.
 - **Stored conversations:** resume agents that stopped. Examine the local
   history of tokens and costs.
-- **Remote supervision:** connect a remote workspace to a generic signed webhook
-  through Prometeu Cloud. External supervisors get updates about execution and
-  GitHub when the desktop app is not open. See
-  [the procedure and the receiver contract](docs/contracts/supervision.md).
 - **Usage (macOS and Linux):** filter the local consumption by period and by
   workspace. Examine the composition of tokens and the data of each session in
   Settings / Analytics. Prometeu shows the costs that the provider reports. It

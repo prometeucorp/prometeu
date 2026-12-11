@@ -4,8 +4,8 @@
 export type TodoStatus = "todo" | "doing" | "completed";
 export const todoStatuses: readonly TodoStatus[] = ["todo", "doing", "completed"];
 export type Todo = { id: string; title: string; status: TodoStatus; created_at: number; updated_at: number };
-/// `machine` is null for this computer. `items` is null when the list could not be read.
-export type TodosView = { machine: string | null; items: Todo[] | null; error: string | null };
+/// `items` is null when the list could not be read.
+export type TodosView = { items: Todo[] | null; error: string | null };
 
 export const MAX_TITLE = 200;
 
@@ -24,22 +24,10 @@ export function todoTitle(raw: string): string | null {
   return titleProblem(raw) ? null : raw.trim();
 }
 
-/// The phase of the machine that keeps the list, or null for this computer.
-export function locationPhase(machines: readonly { id: string; phase: string }[], machine: string | null): string | null {
-  return machine ? machines.find(item => item.id === machine)?.phase ?? "removed" : null;
-}
-
 /// The draft after a create ends. Only a completed create clears it, and only when the person did
 /// not type a new draft while the request was pending.
 export function draftAfterCreate(outcome: WriteOutcome, submitted: string, current: string): string {
   return outcome.kind === "done" && current === submitted ? "" : current;
-}
-
-/// Whether a `machines` update makes the shown list old. A machine that disconnects must show its
-/// error instead of its last items, and a machine that comes back must show what its agents changed.
-export function followConnection(previous: string | null, machines: readonly { id: string; phase: string }[], machine: string | null) {
-  const phase = locationPhase(machines, machine);
-  return { phase, reload: machine !== null && phase !== previous };
 }
 
 /// `ignored` means that another write was pending, so this one was not sent.
@@ -49,14 +37,6 @@ export type WriteOutcome = { kind: "done" } | { kind: "ignored" } | { kind: "fai
 export function orderTodos(items: readonly Todo[]): Todo[] {
   const rank: Record<TodoStatus, number> = { doing: 0, todo: 1, completed: 2 };
   return [...items].sort((a, b) => rank[a.status] - rank[b.status] || b.updated_at - a.updated_at || b.created_at - a.created_at);
-}
-
-/// The selector shows this computer and each machine. A selected machine that was removed stays
-/// visible, so the person sees where the list is and can move it back.
-export function locationOptions(machines: readonly { id: string; name: string }[], selected: string | null, here: string, removed: string): [string, string][] {
-  const options: [string, string][] = [["", here], ...machines.map(machine => [machine.id, machine.name] as [string, string])];
-  if (selected && !machines.some(machine => machine.id === selected)) options.push([selected, removed]);
-  return options;
 }
 
 export type TodoScreen =
@@ -75,7 +55,6 @@ type Invoke = {
   (command: "todos"): Promise<TodosView>;
   (command: "todo_create", args: { title: string }): Promise<Todo>;
   (command: "todo_set_status", args: { id: string; status: TodoStatus }): Promise<Todo>;
-  (command: "todos_locate", args: { machine: string | null }): Promise<TodosView>;
 };
 
 /// Requests and their order. A reload that an older request started never replaces a newer answer.
@@ -92,7 +71,7 @@ export function todoState(invoke: Invoke, changed: () => void) {
       const next = await invoke("todos");
       if (request === revision) view = next;
     } catch (cause) {
-      if (request === revision) view = { machine: view?.machine ?? null, items: null, error: String(cause) };
+      if (request === revision) view = { items: null, error: String(cause) };
     }
     if (request === revision) { loading = false; changed(); }
   }
@@ -122,6 +101,5 @@ export function todoState(invoke: Invoke, changed: () => void) {
       return problem ? Promise.resolve({ kind: "failed", error: problem }) : write(() => invoke("todo_create", { title: raw.trim() }));
     },
     setStatus: (id: string, status: TodoStatus) => write(() => invoke("todo_set_status", { id, status })),
-    locate: (machine: string | null) => write(async () => { view = await invoke("todos_locate", { machine }); }),
   };
 }

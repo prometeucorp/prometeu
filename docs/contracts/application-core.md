@@ -11,14 +11,12 @@ The app obeys this contract. [ADR 0085](../decisions/0085-portable-core.md)
 records the decision.
 
 `src-tauri/crates/core` (`prometeu-core`) holds the stored models, the portable
-rules and the sequences that the desktop and the host of the remote machine use
-(`prometeu-host`, [ADR 0101](../decisions/0101-remote-machines.md)). It does not
+rules and the sequences that the desktop uses. It does not
 contain Tauri, file system access, subprocesses, sockets or calls to the
 operating system. It is a library in the Cargo workspace, not a deployed service. This
 document is a map of its ports and of the obligations of their implementations.
 It is not a format for data that goes between processes. The formats that go between processes are in the
-[IPC](ipc.md), [persistence](persistence.md) and
-[remote host](remote-host.md) contracts.
+[IPC](ipc.md) and [persistence](persistence.md) contracts.
 
 ## Ports and adapters
 
@@ -28,7 +26,6 @@ desktop.
 | Area | Core ports and services | Desktop adapter |
 | --- | --- | --- |
 | Board | `BoardStore`, `BoardEvents`, `BoardPublisher` | `board_store.rs`, `state.rs` |
-| Workspace supervision | `supervision::Binding`, `Event`, `Execution` and normalized `Observation` | remote host `supervision.rs`. Local execution is not available at this time |
 | Workspace lifecycle | `workspace_lifecycle`, `WorktreeCleanup` | `session.rs`, `prometeu-git::cleanup` |
 | Conversation stream | `conversation::stream::Lines`, `Work`, `ConversationInput`, `TranscriptStore`, `ConversationEvents`, `Clock` | `transcript_store.rs`, `chat.rs` |
 | Session coordination | `SessionService`, `SessionReactions`, `SessionOutput`, `SessionHost`, `SessionPump` | `chat/host.rs` |
@@ -46,12 +43,6 @@ adapter. No
 port is a generic method dispatcher, and none of these values goes through IPC.
 
 ## Obligations of implementations
-
-Supervision stores the execution observations and the outbox events that they
-cause in one atomic operation, before the delivery. Provider hooks and HTTP
-stay in the executor adapter. The core does not call the Cloud. The workspace, the executor and the supervisor each have an independent
-identity.
-See the [contract for the messages](supervision.md).
 
 - Event, storage, diagnostic and publication ports must not enter again the
   operation that called them. Some of them operate under the lock of the

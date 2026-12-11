@@ -225,12 +225,6 @@ fn device() -> Result<Device, String> {
     Ok(device)
 }
 
-/// This computer's stable ID and name. Remote machines use them to keep one attachment per
-/// computer while several computers follow the same machine (ADR 0104).
-pub(crate) fn this_device() -> Option<(String, String)> {
-    device().ok().map(|device| (device.id, device.label))
-}
-
 fn load() -> Result<Option<Saved>, String> {
     match std::fs::read(paths::root().join("cloud.json")) {
         Ok(bytes) => {
@@ -319,28 +313,6 @@ pub(crate) fn api_as(
         status,
         value,
     )))
-}
-
-/// Provisioning is bound to the account shown when the connection dialog opened.
-/// The account Bearer never goes to the executor.
-pub(crate) fn connect_supervisor(
-    account: &str,
-    body: Value,
-) -> Result<(String, u16, Value), String> {
-    let saved = load()?.ok_or_else(|| i18n::t("err.catalog.disconnected"))?;
-    if account != format!("{}#{}", saved.origin, saved.user.id) {
-        return Err(i18n::t("err.supervision.changed"));
-    }
-    let (status, value) = http(
-        &saved.origin,
-        Method::POST,
-        "/api/supervisor/connections",
-        Some(&saved.token),
-        Some(body),
-        16_384,
-        Duration::from_secs(15),
-    )?;
-    Ok((saved.origin, status, value))
 }
 
 pub(crate) fn connected() -> bool {

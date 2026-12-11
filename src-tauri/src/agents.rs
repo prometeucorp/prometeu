@@ -50,22 +50,14 @@ pub(crate) fn capabilities(id: ProviderId) -> AgentCapabilities {
         // The app injects local file paths into messages. Both runtimes can read the same worktree;
         // no provider upload or binary payload is involved.
         attachments: true,
-        remote_machines: false,
     };
     match id {
         ProviderId::Claude => AgentCapabilities {
             initial_plan_mode: true,
             usage_cost: true,
-            // Remote machines relay Claude's native hooks and mirror its transcripts.
-            remote_machines: true,
             ..common
         },
-        // Its native engine and TUI run on the machine; the desktop follows the engine's RPC
-        // stream through the host's relay (ADR 0105).
-        ProviderId::Codex => AgentCapabilities {
-            remote_machines: true,
-            ..common
-        },
+        ProviderId::Codex => common,
         ProviderId::Cursor => AgentCapabilities {
             initial_plan_mode: true,
             workspace_plugin_selection: false,

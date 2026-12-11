@@ -1288,12 +1288,6 @@
       ]
     },
     {
-      "target": "launcher.machine",
-      "sources": [
-        "src/launcher.ts"
-      ]
-    },
-    {
       "target": "launcher.mcp",
       "sources": [
         "src/launcher.ts"
@@ -1327,24 +1321,6 @@
       "target": "launcher.prompt",
       "sources": [
         "src/launcher.ts"
-      ]
-    },
-    {
-      "target": "launcher.remoteFolder",
-      "sources": [
-        "src/projects.ts"
-      ]
-    },
-    {
-      "target": "launcher.remotePick",
-      "sources": [
-        "src/projects.ts"
-      ]
-    },
-    {
-      "target": "launcher.remoteUp",
-      "sources": [
-        "src/projects.ts"
       ]
     },
     {
@@ -1387,254 +1363,6 @@
       "target": "linear.disconnect",
       "sources": [
         "src/settings.ts"
-      ]
-    },
-    {
-      "target": "machines.add",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.agents.disable",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.agents.done",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.agents.enable",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.agents.rotate",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.cancel",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.claude.cancel",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.claude.check",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.claude.code",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.claude.open",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.claude.signIn",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.claude.submit",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.clients",
-      "sources": [
-        "src/machine-clients.ts",
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.clients.detach",
-      "sources": [
-        "src/machine-clients.ts"
-      ]
-    },
-    {
-      "target": "machines.clients.refresh",
-      "sources": [
-        "src/machine-clients.ts"
-      ]
-    },
-    {
-      "target": "machines.codex.cancel",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.codex.copyCode",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.codex.copyLink",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.codex.open",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.codex.signIn",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.cpu",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.edit",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.events.enable",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.events.optIn",
-      "sources": [
-        "src/machine-supervision.ts"
-      ]
-    },
-    {
-      "target": "machines.events.receiver",
-      "sources": [
-        "src/machine-supervision.ts"
-      ]
-    },
-    {
-      "target": "machines.events.secret",
-      "sources": [
-        "src/machine-supervision.ts"
-      ]
-    },
-    {
-      "target": "machines.events.setup",
-      "sources": [
-        "src/machine-supervision.ts"
-      ]
-    },
-    {
-      "target": "machines.events.signIn",
-      "sources": [
-        "src/machine-supervision.ts"
-      ]
-    },
-    {
-      "target": "machines.events.test",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.events.url",
-      "sources": [
-        "src/machine-supervision.ts"
-      ]
-    },
-    {
-      "target": "machines.install",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.memory",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.more",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.name",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.processes",
-      "sources": [
-        "src/machine-processes.ts",
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.processes.refresh",
-      "sources": [
-        "src/machine-processes.ts"
-      ]
-    },
-    {
-      "target": "machines.processes.stop",
-      "sources": [
-        "src/machine-processes.ts"
-      ]
-    },
-    {
-      "target": "machines.reconnect",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.remove",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.save",
-      "sources": [
-        "src/machines.ts"
-      ]
-    },
-    {
-      "target": "machines.ssh",
-      "sources": [
-        "src/machines.ts"
       ]
     },
     {
@@ -2229,24 +1957,6 @@
       ]
     },
     {
-      "target": "projects.clone",
-      "sources": [
-        "src/projects.ts"
-      ]
-    },
-    {
-      "target": "projects.cloneDirectory",
-      "sources": [
-        "src/projects.ts"
-      ]
-    },
-    {
-      "target": "projects.cloneUrl",
-      "sources": [
-        "src/projects.ts"
-      ]
-    },
-    {
       "target": "projects.create",
       "sources": [
         "src/projects.ts"
@@ -2283,12 +1993,6 @@
       ]
     },
     {
-      "target": "projects.machine",
-      "sources": [
-        "src/projects.ts"
-      ]
-    },
-    {
       "target": "projects.name",
       "sources": [
         "src/projects.ts"
@@ -2296,18 +2000,6 @@
     },
     {
       "target": "projects.parent",
-      "sources": [
-        "src/projects.ts"
-      ]
-    },
-    {
-      "target": "projects.remoteFolder",
-      "sources": [
-        "src/projects.ts"
-      ]
-    },
-    {
-      "target": "projects.retry",
       "sources": [
         "src/projects.ts"
       ]
@@ -2956,12 +2648,6 @@
       ]
     },
     {
-      "target": "todos.location",
-      "sources": [
-        "src/todos.ts"
-      ]
-    },
-    {
       "target": "todos.refresh",
       "sources": [
         "src/todos.ts"
@@ -3604,14 +3290,6 @@
     {
       "source": "src/launcher.ts",
       "expression": "`launcher.${id.slice(2)}`"
-    },
-    {
-      "source": "src/machines.ts",
-      "expression": "`${track}.copy`"
-    },
-    {
-      "source": "src/machines.ts",
-      "expression": "track"
     },
     {
       "source": "src/mcp.ts",

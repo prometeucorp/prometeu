@@ -228,9 +228,8 @@ the client selects.
 
 The to-do tools do not use an `agent_id` or a project. Conversation clients can
 use them. External clients can use them only with the `--todos` grant. Other
-clients get `todos_not_allowed`. The tools use the list of the location that
-the person selected, also when that location is a remote machine. Refer to the
-[to-do contract](todos.md).
+clients get `todos_not_allowed`. The tools use the local to-do list. Refer to
+the [to-do contract](todos.md).
 
 Without `project_id`, the delegation uses the repositories of the attached
 conversation and the committed HEAD of each repository. Without a conversation

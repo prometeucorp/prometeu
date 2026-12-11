@@ -285,8 +285,7 @@ pub fn tools() -> Vec<Value> {
             json!({"agent_id":text,"kind":{"type":"string","enum":["setup","run"]},"limit_bytes":{"type":"integer","minimum":1,"maximum":65536}}), &["agent_id","kind"], true),
         tool("open_workspace_preview", "Request opening the owned workspace and conversation with its preview in the desktop app. Changes the person's visible workspace. Does not start a server or verify readiness; run the configured script first when needed.",
             json!({"agent_id":text}), &["agent_id"], false),
-        // The same words as the host MCP of a remote machine, which can keep the same list.
-        tool("list_todos", "List the person's standalone to-dos, the same list they see in Prometeu Tasks > To-dos. Each item has an id, a title and a status: todo, doing or completed. The list can live on a remote machine; it then fails while that machine is offline.",
+        tool("list_todos", "List the person's standalone to-dos, the same list they see in Prometeu Tasks > To-dos. Each item has an id, a title and a status: todo, doing or completed.",
             json!({}), &[], true),
         tool("create_todo", "Add a standalone to-do with status todo to the person's list in Prometeu Tasks > To-dos. It has no project, workspace, issue or assignee. Returns the item with its stable id.",
             json!({"title":{"type":"string","minLength":1,"maxLength":200,"description":"One line, 1 to 200 characters."}}), &["title"], false),

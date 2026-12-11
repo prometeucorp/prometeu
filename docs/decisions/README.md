@@ -145,11 +145,6 @@ code samples do not count.
 - [ADR 0098](0098-skill-bundle-install.md) — Install skill-bundle repositories as portable packages.
 - [ADR 0099 — One level of sub-workspaces](0099-sub-workspaces.md): delegated workspaces in a flat group, and one conversation for each delegated workspace.
 - [ADR 0100](0100-conversation-transport-identity.md) — Keep the conversation transport separately from the provider and the model. macOS defaults apply only to new conversations.
-- [ADR 0101](0101-remote-machines.md) — Workspaces on remote machines through SSH: a resident host owns terminal agents, and the desktop keeps the board and the interface.
 - [ADR 0102: Remove workspace stages](0102-remove-workspace-stages.md)
-- [ADR 0103](0103-agents-on-remote-machines.md) — Agents on a remote machine control workspaces through its host. The host owns a registry, launches Claude or Codex without a desktop and has a local MCP interface that a token authorizes. This interface does not depend on the deployment infrastructure.
-- [ADR 0104](0104-several-computers-on-one-machine.md) — Several computers follow the same remote machine through SSH at the same time. Each device has one attachment, hooks and permission requests are shared, and the computer that types sets the terminal dimensions.
-- [ADR 0105](0105-codex-on-remote-machines.md) — Codex on remote machines: the native engine and the TUI run on the machine. The desktop reads the RPC of the engine through a relay terminal on the host.
-- [ADR 0106](0106-workspace-supervision.md) — Workspace supervision through durable Cloud events and generic signed webhooks. The first executors are remote hosts.
 - [ADR 0107](0107-simplified-technical-english.md) — All technical documentation uses ASD-STE100 Simplified Technical English, Issue 9.
-- [ADR 0108](0108-standalone-todo-list.md) — One standalone to-do list on this computer or on one selected remote machine. The tab and the two MCP servers use that list.
+- [ADR 0108](0108-standalone-todo-list.md) — One standalone local to-do list. The tab and the embedded MCP server use that list.

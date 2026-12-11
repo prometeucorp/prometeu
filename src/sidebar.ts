@@ -1,5 +1,4 @@
 import { avatar, avatars, brand, icon, wave } from "./icons";
-import { aliases, badge as machineBadge, creatorBadge } from "./machines";
 import { t, tn } from "./i18n";
 import * as menu from "./menu";
 import { keys } from "./platform";
@@ -319,15 +318,12 @@ function renderRail(board: Board, hooks: Hooks) {
   rail.append(notifications);
   rail.append(document.createElement("hr"));
 
-  // A machine's clone of a local repository is that project, so it is listed once (ADR 0101).
-  const alias = aliases(board.projects);
-  const home = (id: string) => alias.get(id) ?? id;
-  const projects = board.projects.filter((p) => !alias.has(p.id));
+  const projects = board.projects;
 
   // Pinned workspaces move to the top instead of appearing twice.
   const pinned = live.filter((w) => w.pinned || hierarchy.children.get(w.id)?.some(child => child.pinned));
   const shownPinned = pinned.filter(w => projectMatches(
-    board.projects.find(p => p.id === home(w.project)) ?? { id: "", name: repoLabel(w), path: "" },
+    board.projects.find(p => p.id === w.project) ?? { id: "", name: repoLabel(w), path: "" },
     familyOf([w]), query,
   ));
   if (shownPinned.length) {
@@ -383,7 +379,7 @@ function renderRail(board: Board, hooks: Hooks) {
   // Project headings disambiguate repositories with matching initials.
   // Workspaces spanning repositories belong to collection groups.
   const single = live.filter((w) => !pinned.includes(w) && w.repos.length < 2);
-  const mineOf = (id: string) => single.filter((w) => home(w.project) === id);
+  const mineOf = (id: string) => single.filter((w) => w.project === id);
   const shown = projects.filter((p) => projectMatches(p, familyOf(mineOf(p.id)), query));
   // Group multi-repository workspaces by repository set. These transient collections have split avatars but no project creation/menu controls.
   const sets = new Map<string, Workspace[]>();
@@ -445,11 +441,9 @@ function renderRail(board: Board, hooks: Hooks) {
     // Wrap each project so dragging its heading moves the workspaces along with it.
     const box = h("div", "railproject");
     box.dataset.project = project.id;
-    const where = machineBadge(project.host, true);
     const head = renderGroup(box, board, hooks, project.name, avatar(project.name), mine, `@proj:${project.id}`, {
-      extra: [...(where ? [where] : []), more, plus],
-      // A remote clone has no local folder to browse: its heading starts a workspace there instead.
-      open: () => (project.host ? hooks.newWorkspace(project.id) : hooks.openProject(project.id)),
+      extra: [more, plus],
+      open: () => hooks.openProject(project.id),
       searching: !!query,
       on: openId === project.id,
     });
@@ -481,7 +475,7 @@ function renderRail(board: Board, hooks: Hooks) {
     head.children[2].textContent = String(members.length);
     // A collapsed folder still reports agents that need attention or are working.
     if (shut) {
-      const statuses = familyOf(single.filter((w) => ids.includes(home(w.project)))).map(statusOf);
+      const statuses = familyOf(single.filter((w) => ids.includes(w.project))).map(statusOf);
       const urgent = (["querendo", "rodando"] as const).find((s) => statuses.includes(s));
       if (urgent) head.children[2].before(statusDot(urgent));
     }
@@ -651,8 +645,6 @@ function renderGroup(
     b.dataset.track = "rail.workspace";
     b.addEventListener("click", () => hooks.open(ws, compact ? ws.tabs[0]?.id : undefined));
     if (!compact && (owner || opts.avatars)) b.children[0].after(template("span", "av", owner ? avatar(owner) : avatars(ws.repos.map((r) => r.name))));
-    const chips = [creatorBadge(ws.creator, true), machineBadge(ws.host, true)].filter((chip): chip is HTMLElement => !!chip);
-    b.querySelector(".wsidentity")!.after(...chips);
     if (ws.remote && !ws.remote.online) card.classList.add("off");
     if (!ws.remote) attachMenu(b, ws, hooks, title, "sub");
     else attachLeave(b, ws, owner!);

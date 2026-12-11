@@ -17,133 +17,9 @@ explicit `@webkit` tag run again in WebKit. When a row names the two engines, it
 means representative coverage. It does not mean all combinations of providers,
 states, languages and screen dimensions.
 
-## Remote machines
-
-The flow that connects a remote MCP client can prepare the delivery of events.
-In the same flow, it can do a test of the path from the host to the receiver.
-This function operates independently of the receiver format (OpenBot or
-Prometeu). It does not add providers that can run on the machine. When the flow
-adds events, the current MCP tokens do not change. `src/machine-supervision.test.ts`,
-the native `remote/supervision.rs`, the host supervision tests and the Cloud
-test `supervision_connections_test.rb` examine consent, credentials and delivery
-receipts. These tests do not examine a live deployment or the MCP installation on
-the receiver.
-
-The optional [workspace supervision](../contracts/supervision.md) publishes
-metadata from remote Claude and Codex conversations to the Cloud and general
-receivers of signed webhooks. Claude uses hooks. Codex uses native RPC events
-and the shared protocol decoder for child activity. Cursor and Antigravity do
-not publish supervision events.
-The selection of a local supervisor and the MCP transport in the opposite
-direction are future work. The core supervision tests show completion that
-includes child work, the removal of duplicates and reconciliation after the
-process starts again. `crates/host/src/supervision.rs` and `crates/host/tests/agents.rs`
-examine persistence, publication and the MCP path without calls to a live
-provider. The Cloud tests examine ingestion for each account, GitHub routing and
-callback delivery.
-
-Settings shows a list of the processes that the host owns, and it can stop them.
-These processes include idle conversations and Claude sign-in terminals. This
-function adds a guarded stop to the terminal protocol of the host. It does not
-change which providers run on a remote machine. `src/machine-processes.test.ts`
-examines liveness, labels for each machine, confirmation races, earlier host
-versions and the refresh lifetime.
-`stopping_a_listed_process_never_kills_a_replacement_under_the_same_id` makes
-sure that an expired confirmation cannot stop a resumed conversation.
-`terminals_survive_detachment_and_replay_the_gap` in the host tests examines the
-list before and after the host stops one specified process.
-
-More than one computer can follow the same machine at the same time
-([ADR 0104](../decisions/0104-several-computers-on-one-machine.md)). This
-function changes how computers attach to the host. It does not change the
-providers that the host can operate. The host shares hooks and permission
-requests when Claude sends them. Each computer that follows a Codex conversation
-reads the engine through a relay terminal of its own
-([ADR 0105](../decisions/0105-codex-on-remote-machines.md)). The host
-integration tests in `src-tauri/crates/host/tests/host.rs` and
-`src/machine-clients.test.ts` examine this function.
-
-Claude and Codex declare `remoteMachines`. The remote host sends the native
-hooks of Claude to the desktop. It also makes a mirror copy of the project
-transcripts of Claude for the observer
-([ADR 0101](../decisions/0101-remote-machines.md)). Codex runs its native engine
-and TUI on the machine. The desktop reads the RPC of the engine through a relay
-terminal on the host ([ADR 0105](../decisions/0105-codex-on-remote-machines.md)).
-Prometeu rejects Cursor and Antigravity for remote workspaces until their hooks
-and stores can run on the host.
-
-The two remote commands are the same as the local terminal commands, but they
-have no arguments for the account profile, MCP or plugins. The login and the
-configuration of the machine apply. Settings signs Claude in on the machine with
-`claude auth login --claudeai`, the browser of the person and a code that the
-person pastes. The opt-in `vps_claude_login` test examines the link with Claude
-Code 2.1.330. Settings signs Codex in on the machine with
-`codex login --device-auth` in a host terminal. It shows the link and the
-one-time code that the CLI prints, and Codex on the machine completes the
-sign-in. The `codex_login.rs` fixture records the output of Codex 0.172.0 with
-a stub issuer. The team did not test the sign-in with a real OpenAI account.
-Settings and the launcher
-show if Codex is installed, if its version is 0.169.0 or newer and if it is
-signed in.
-If one of these conditions is not true, the launch stops and tells the necessary
-step.
-
-| Remote behavior | Claude | Codex | Evidence |
-| --- | --- | --- | --- |
-| shared workspace archive and restore | shared by the host, with transcript reads after archive | the same workspace state, including engine stops | `host.rs`: `workspace_archives_are_shared_without_deleting_checkouts_or_reopening_from_stale_records`; `remote/registry.rs` archive tests |
-| observation | hooks that the host sends, and a mirror copy of the transcript | the engine RPC through the `codex-relay` terminal of the host | `host.rs` relay tests, `wire.rs` tests |
-| sign-in | Settings runs `claude auth login` on the machine, and the person pastes the code back | Settings runs `codex login --device-auth` on the machine and shows the link and the one-time code. Codex completes the sign-in on the machine | `remote/login.rs` and `remote/codex_login.rs` tests, `src/machines.test.ts` |
-| SSH loss | the host replays the terminal and the hooks | the host replays the relay lines. After a gap of more than 2 MiB or a relay that stops, the desktop takes control of the conversation again from the engine history | `remote/codex.rs` tests, `host.rs` detachment test |
-| app restart | adopts the TUI that runs and the transcript binding | adopts the TUI and the engine that run, with a new relay | no test on a physical machine |
-| exit while away | adopts the stopped terminal to collect the output and the transcript | host observer collects final history for MCP and stops the engine. Desktop resumes the native thread when opened | `host/tests/codex_agents.rs`, `remote/codex.rs` tests |
-| agent clients (ADR 0103) | default provider, native transcript | explicit `provider: "codex"`, native engine and compact RPC transcript | `host/tests/agents.rs`, `host/tests/codex_agents.rs`, `remote/registry.rs` tests |
-
-Settings > Projects manages the project registration and filters it by computer.
-The launcher shows only the registrations on the selected machine. Local origin
-aliases do not hide remote clones. They also do not cause an installation that
-the person did not request. `src/machines.test.ts` examines this selection rule.
-`src/settings-navigation.test.ts` examines the navigation compatibility.
-`e2e/projects.spec.ts` examines the browser journey through the machine selection
-and the nested registration, and the workspace prompt stays. Remote execution is
-available for Claude and Codex. **Import from GitHub** clones a repository on
-this computer before the registration. It is the same for all agents. Its tests
-are in `src-tauri/src/catalog/projects.rs`.
-
-Agent clients on the machine
-([ADR 0103](../decisions/0103-agents-on-remote-machines.md)) start Claude or
-Codex without permission prompts. Omission of `provider` keeps Claude.
-`src-tauri/crates/host/tests/agents.rs` examines Claude. The Codex protocol
-fixture in `src-tauri/crates/host/tests/codex_agents.rs` examines creation,
-reads, input, interruption, reconnect, native resume and cleanup. It uses no live
-model. The desktop adopts the recorded provider and native thread identity. `src-tauri/src/remote/registry.rs` examines the adoption. Settings
-enables the agent clients on a connected machine. It shows a general local stdio
-MCP configuration that all clients can use.
-
-The integrator prepares the container and the network.
-`the_generated_local_config_lists_tools_and_relays_calls` in the host
-integration tests runs the generated configuration. The host unit tests examine
-that the home permissions do not change, and the cleanup of earlier files. This
-function changes the client integration. Provider selection is independent of
-the MCP transport.
-
-Tests: the host integration tests and the opt-in `vps_journey` examine
-transport, reattachment and limits. This page does not record a live Claude
-response, completion or reattached status on a remote machine at this time. No
-test ran remote Codex on a physical machine with Codex 0.169.0 or newer,
-installed and signed in. Thus this page has no record of these items:
-
-- A new response.
-- An interrupt.
-- A request answer.
-- A reconnection.
-- A new start of the app.
-
-`remote_reattachment_before_first_prompt_preserves_identity_and_requires_empty_history`
-in `src-tauri/src/chat/terminal/ingestion/tests.rs` examines this condition: the
-desktop starts again after Claude binds its native identity, but before its
-first transcript is available. Adoption keeps that identity and the status
-metadata. Local resumes, current transcripts, captured work and prepared input
-continue to use the strict check of the history.
+**Import from GitHub** clones a repository on this computer before the
+registration. It is the same for all agents. Its tests are in
+`src-tauri/src/catalog/projects.rs`.
 
 ## Native conversation mode
 
@@ -651,11 +527,9 @@ The to-do list operates independently of the agent. Claude, Codex and Cursor
 conversations get the `list_todos`, `create_todo` and `set_todo_status` tools
 when the person selects the built-in `prometeu` MCP for them. Antigravity does
 not get hub MCP selections at this time, so its conversations do not get these
-tools. On a remote machine, all clients of the host MCP use the same tools with
-the agent token. The tools and the list do not change between the providers.
+tools. The tools and the list do not change between the providers.
 
-Tests: `src-tauri/crates/core/src/todos.rs`, `src-tauri/crates/host/src/todos.rs`,
-`src-tauri/crates/host/tests/agents.rs`, `src-tauri/src/todos.rs`,
+Tests: `src-tauri/crates/core/src/todos.rs`, `src-tauri/src/todos.rs`,
 `src-tauri/src/mcp_access.rs`, `src-tauri/src/embedded_mcp.rs` and
 `src/todos-model.test.ts`. Refer to the [contract](../contracts/todos.md).
 
@@ -1082,7 +956,3 @@ question and plan decisions. This page does not record a manual native-webview
 interaction. The current browser journeys for accounts and the launcher examine
 the shared controls without an E2E matrix for each provider. Refer to
 [ADR 0095](../decisions/0095-cursor-acp.md).
-
-Archived remote Claude conversations load saved native history without a process.
-`archived_claude_history_import_is_read_only_and_resumable` in
-`src-tauri/src/chat/terminal.rs` checks import, repeat reads and later resume.

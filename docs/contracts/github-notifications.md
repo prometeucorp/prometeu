@@ -10,14 +10,6 @@ status: stable
 This is the current contract. `prometeu-cloud` and the desktop obey it.
 Decision: [ADR 0088](../decisions/0088-github-app.md).
 
-The same authenticated webhook endpoint also sends data to the optional
-[workspace supervision](supervision.md). That consumer uses explicit workspace
-bindings and a durable callback delivery. It does not use the recipient
-filters, the read state or the polls of this feed for persons. It can report
-CI changes that are correct. To use supervision, enable the other GitHub App
-subscriptions that its contract gives. This does not change the notification
-types below.
-
 ## Source
 
 The GitHub App `prometeu-app`, which `prometeucorp` owns, sends webhooks to

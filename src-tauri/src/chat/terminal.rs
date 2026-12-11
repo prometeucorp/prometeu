@@ -48,46 +48,6 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
-/// Import a saved Claude transcript without hooks, a process, or live reactions.
-/// Callers serialize this with launch and archive for the workspace.
-pub(crate) fn import_claude_history(
-    root: &std::path::Path,
-    log: &std::path::Path,
-    session: &str,
-    transcript: std::path::PathBuf,
-    authorized_root: std::path::PathBuf,
-) -> Result<(), String> {
-    let journal = ingestion::JournalStore::open(
-        log,
-        &ingestion::journal_path(root, session).map_err(|_| history(session, "journal_path"))?,
-        JournalBinding {
-            app_session: session.into(),
-            provider: "claude".into(),
-            native_session: Some(session.into()),
-        },
-        false,
-    )
-    .map_err(|_| history(session, "journal_open"))?;
-    let mut observations = Observations::new(
-        ObservationConfig {
-            provider: crate::state::ProviderId::Claude,
-            session: session.into(),
-            process_nonce: uuid::Uuid::new_v4().to_string(),
-            expected_native_session: Some(session.into()),
-            start: ObservationStart::Resume,
-            authorized_roots: vec![authorized_root],
-        },
-        None,
-        None,
-        None,
-    )?;
-    observations
-        .native
-        .resume_from(transcript)
-        .map_err(|_| history(session, "resume_from"))?;
-    observations.replay_baseline(journal.as_ref(), session)
-}
-
 /// The packaged screen helper and native provider adapters are supported on macOS.
 pub(crate) const ENABLED: bool = cfg!(target_os = "macos");
 
@@ -860,9 +820,6 @@ pub(crate) struct Transport {
     decisions: Option<Arc<crate::terminal_agent_decisions::Decisions>>,
     activity: Option<Arc<prometeu_core::session::output::SessionOutput>>,
     published: Arc<(Mutex<bool>, Condvar)>,
-    /// Set by a remote terminal while its reader handles bytes replayed after reattachment
-    /// (ADR 0101). Their terminal queries were answered, or abandoned, when first produced.
-    replaying: Option<Arc<AtomicBool>>,
 }
 
 impl Transport {
@@ -986,15 +943,6 @@ impl Transport {
         self.control.disconnect();
         self.process.kill();
         self.end_submission(id);
-    }
-
-    /// Stop following this incarnation without ending its process, which another incarnation
-    /// adopts.
-    fn detach(&self, reason: &str) {
-        diagnose(&self.generation, &format!("detach.{reason}"));
-        self.retire();
-        self.control.disconnect();
-        self.end_submission("");
     }
 
     pub(super) fn retire(&self) {
@@ -1710,13 +1658,6 @@ fn drain_native(
                 break;
             }
         }
-        if transport
-            .replaying
-            .as_ref()
-            .is_some_and(|replaying| replaying.load(Ordering::Acquire))
-        {
-            responses.clear();
-        }
         if !responses.is_empty() && replies.try_send(responses).is_err() {
             // Bounded backpressure must not silently discard a reply or block the PTY reader.
             fail_io(
@@ -1754,85 +1695,13 @@ fn answer_queries(
     }
 }
 
-/// Where a terminal agent's process runs and where its hooks and transcripts are observed.
-/// `Local` is this computer; a remote machine provides its own (ADR 0101).
-pub(crate) trait Execution {
-    fn observation_roots(
-        &self,
-        prepared: &crate::terminal_agent_launch::PreparedTerminalAgent,
-    ) -> Result<Vec<std::path::PathBuf>, String>;
-    fn configure(
-        &self,
-        bridge: &HookBridge,
-        command: &mut Command,
-        probe: Option<&mut Command>,
-    ) -> Result<(), String>;
-    fn open(
-        &self,
-        app: &AppHandle,
-        command: &Command,
-        size: TerminalSize,
-    ) -> Result<prometeu_core::terminal::StartedTerminal, String>;
-    fn replaying(&self) -> Option<Arc<AtomicBool>> {
-        None
-    }
-    /// Reattach a process the host already owns; never launch a replacement.
-    fn adopts_process(&self) -> bool {
-        false
-    }
-    /// Losing this app's link to the conversation's engine releases the conversation instead of
-    /// ending its process: a remote machine keeps working, and its host follows it again
-    /// (ADR 0105).
-    fn keeps_process_on_engine_loss(&self) -> bool {
-        false
-    }
-}
-
-pub(crate) struct Local;
-impl Execution for Local {
-    fn observation_roots(
-        &self,
-        prepared: &crate::terminal_agent_launch::PreparedTerminalAgent,
-    ) -> Result<Vec<std::path::PathBuf>, String> {
-        prepared.observation_roots()
-    }
-    fn configure(
-        &self,
-        bridge: &HookBridge,
-        command: &mut Command,
-        probe: Option<&mut Command>,
-    ) -> Result<(), String> {
-        bridge.configure(command, probe)
-    }
-    fn open(
-        &self,
-        app: &AppHandle,
-        command: &Command,
-        size: TerminalSize,
-    ) -> Result<prometeu_core::terminal::StartedTerminal, String> {
-        app.state::<AppState>()
-            .terminal_factory
-            .open(pty_command(command), size)
-            .map_err(crate::pty::launch_error)
-    }
-}
-
 pub(crate) fn launch(
     app: &AppHandle,
     request: &LaunchRequest,
     prepared: crate::terminal_agent_launch::PreparedTerminalAgent,
 ) -> Result<Chat, String> {
-    launch_on(app, request, prepared, &Local)
-}
-
-pub(crate) fn launch_on(
-    app: &AppHandle,
-    request: &LaunchRequest,
-    prepared: crate::terminal_agent_launch::PreparedTerminalAgent,
-    execution: &dyn Execution,
-) -> Result<Chat, String> {
     let provider = prepared.profile.provider;
-    let authorized_roots = execution.observation_roots(&prepared)?;
+    let authorized_roots = prepared.observation_roots()?;
     let cursor_store_root = prepared.cursor_store_root();
     let antigravity_store_root = prepared.antigravity_store_root();
     let crate::terminal_agent_launch::PreparedTerminalAgent {
@@ -1865,9 +1734,9 @@ pub(crate) fn launch_on(
         .then(|| bridge.enable_claude_decisions())
         .transpose()?;
     if let Some(engine) = engine.as_mut() {
-        execution.configure(&bridge, &mut engine.command, hook_probe.as_mut())?;
+        bridge.configure(&mut engine.command, hook_probe.as_mut())?;
     } else {
-        execution.configure(&bridge, &mut command, hook_probe.as_mut())?;
+        bridge.configure(&mut command, hook_probe.as_mut())?;
     }
     let engine = engine.map(|plan| plan.start(&mut command)).transpose()?;
     if let Some(engine) = &engine {
@@ -1909,7 +1778,7 @@ pub(crate) fn launch_on(
         && (engine.is_some()
             || journal
                 .resume_observation(
-                    execution.adopts_process(),
+                    false,
                     saved_binding
                         .as_ref()
                         .map(|saved| saved.transcript.as_path()),
@@ -2008,7 +1877,10 @@ pub(crate) fn launch_on(
     )
     .map_err(|_| i18n::t("err.terminalAgent.screen"))?;
     let state = app.state::<AppState>();
-    let started = execution.open(app, &command, TerminalSize { cols: 80, rows: 24 })?;
+    let started = state
+        .terminal_factory
+        .open(pty_command(&command), TerminalSize { cols: 80, rows: 24 })
+        .map_err(crate::pty::launch_error)?;
     let (pump, context) = super::compose_seeded(app, &request.session, profile, store, lines);
     let pump = pump.with_commit(journal.clone());
     let published = Arc::new((Mutex::new(false), Condvar::new()));
@@ -2053,7 +1925,6 @@ pub(crate) fn launch_on(
         decisions,
         activity: Some(pump.output.clone()),
         published,
-        replaying: execution.replaying(),
     });
     let chat = Chat {
         wire: Box::new(NativeInput(transport.clone())),
@@ -2081,7 +1952,6 @@ pub(crate) fn launch_on(
         }))
         .map_err(i18n::io)?;
     let identity = chat.process.identity.clone();
-    let keeps_process = execution.keeps_process_on_engine_loss();
     let mut exit = prometeu_core::terminal::TerminalExit::watch(
         started.waiter,
         state.tasks.as_ref(),
@@ -2131,11 +2001,7 @@ pub(crate) fn launch_on(
                     if published && codex.poll(events, &transport, &pump, &context).is_err()
                         || engine.as_ref().is_some_and(|engine| !engine.running())
                     {
-                        if keeps_process {
-                            transport.detach("codex_link");
-                        } else {
-                            transport.abort_submission("", "codex_poll");
-                        }
+                        transport.abort_submission("", "codex_poll");
                         break;
                     }
                 }
@@ -2330,54 +2196,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn archived_claude_history_import_is_read_only_and_resumable() {
-        let root = std::env::temp_dir().join(format!("archived-history-{}", uuid::Uuid::new_v4()));
-        let native = root.join("mirror");
-        std::fs::create_dir_all(&native).unwrap();
-        let transcript = native.join("session.jsonl");
-        let log = root.join("chat.jsonl");
-        let prompt = serde_json::json!({"uuid":"prompt","sessionId":"session","type":"user",
-            "message":{"role":"user","content":"Review the completed work"}});
-        let answer = serde_json::json!({"uuid":"answer","parentUuid":"prompt","sessionId":"session","type":"assistant",
-            "message":{"id":"answer","role":"assistant","content":[{"type":"text","text":"Saved final answer"}]}});
-        std::fs::write(&transcript, format!("{prompt}\n{answer}\n")).unwrap();
-        let import = || {
-            super::import_claude_history(&root, &log, "session", transcript.clone(), native.clone())
-        };
-        import().unwrap();
-        let saved = std::fs::read_to_string(&log).unwrap();
-        assert!(saved.contains("Review the completed work"));
-        assert!(saved.contains("Saved final answer"));
-        import().unwrap();
-        assert_eq!(std::fs::read_to_string(&log).unwrap(), saved);
-        // The regular resume path opens the same native journal and keeps the imported history.
-        let journal = super::ingestion::JournalStore::open(
-            &log,
-            &super::ingestion::journal_path(&root, "session").unwrap(),
-            crate::terminal_agent_journal::JournalBinding {
-                app_session: "session".into(),
-                provider: "claude".into(),
-                native_session: Some("session".into()),
-            },
-            false,
-        )
-        .unwrap();
-        assert!(journal.seeded().is_ok());
-        assert!(journal
-            .resume_observation(false, Some(&transcript))
-            .unwrap());
-        drop(journal);
-        // A failed fetch/read does not clear the cached history, and a later read retries it.
-        std::fs::remove_file(&transcript).unwrap();
-        assert!(import().is_err());
-        assert_eq!(std::fs::read_to_string(&log).unwrap(), saved);
-        std::fs::write(&transcript, format!("{prompt}\n{answer}\n")).unwrap();
-        import().unwrap();
-        assert_eq!(std::fs::read_to_string(&log).unwrap(), saved);
-        std::fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
     fn flush_waits_for_queued_diagnostics_until_the_deadline() {
         let pending = Arc::new(std::sync::atomic::AtomicUsize::new(1));
         let writer = Arc::clone(&pending);
@@ -2494,7 +2312,6 @@ mod tests {
                 cursor_interrupted_requests: Mutex::new(BTreeSet::new()),
                 activity: None,
                 published: Arc::new((Mutex::new(false), Condvar::new())),
-                replaying: None,
             }),
             bytes,
         )

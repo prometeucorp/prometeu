@@ -33,7 +33,6 @@ isolated copies of the app use it most.
 | board | `<root>/board.json` | `board_store.rs` through the injected `BoardStore`. The models are in `crates/core/src/board.rs`. |
 | external MCP clients | `<root>/mcp-clients/<uuid>.json` | `mcp_access.rs`. Private versioned credentials, the project scope and the optional `todos` grant. Refer to [embedded MCP](embedded-mcp.md). |
 | standalone to-do list | `<root>/todos.json` | `todos.rs` through `prometeu-core::todos::TodoStore`. Private `{ version: 1, items }`. Refer to the [to-do contract](todos.md). |
-| location of the to-do list | `<root>/todos-location.json` | `todos.rs`. Private `{ machine }`. A missing file means this computer. |
 | MCP socket discovery | `<root>/mcp-socket` | `embedded_mcp.rs`. A private temporary socket path. The app replaces it at startup. |
 | board backup | next to `board.json` | `board_store.rs` |
 | copies of unreadable state | `<root>/recovery/<label>-<millis>.json` | `recovery.rs`. Refer to [Unreadable state](#unreadable-state). |
@@ -57,11 +56,6 @@ isolated copies of the app use it most.
 | files that the app receives through a native promise | `<root>/attachments/<uuid>/<name>` | `file_drop.rs`. A private `0700` directory and a `0600` file. |
 | image pasted from the clipboard | `<root>/attachments/<uuid>/pasted.png` | `file_drop.rs`. The same folder and permissions. On macOS, the app changes TIFF to PNG. On Linux, it changes a GTK image to PNG. |
 | plugin hub | `<root>/plugins.json` | `plugins.rs` |
-| remote machines | `<root>/machines.json` | `remote.rs`. Private `{ v: 1, machines: [{ id, name, ssh, limits: { memory_max, cpu_quota } }] }`, without credentials. Refer to [ADR 0101](../decisions/0101-remote-machines.md). |
-| identity of the remote executor | `<remote root>/supervision-executor` | `prometeu-host`. A private and stable executor ID that is available before the supervision setup. An ID in a current `supervision.json` has priority. Refer to [supervision](supervision.md#provisioning-with-the-remote-mcp). |
-| mirror of remote transcripts | `<root>/remote/<machine>/mirror/<remote path>` | `remote/connection.rs`. Private append-only copies of the Claude project files of a machine. If a copy is missing, the app makes it again from offset zero. Refer to the [remote host protocol](remote-host.md#transcript-mirror). |
-| remote workspaces, tabs and projects removed from the board | `<root>/remote/<machine>/dismissed.json` | `remote/registry.rs`. A private JSON array of workspace, conversation and project IDs. Adoption from the registry of the machine ignores these IDs. When you add the project again, the app removes its entry. Refer to [ADR 0103](../decisions/0103-agents-on-remote-machines.md). |
-| pending remote archive actions | `<root>/remote/<machine>/archives.json` | `remote/registry.rs`. A private map from workspace IDs to archive booleans and operation IDs. Explicit actions stay until the host confirms them. Refer to [shared workspace archives](remote-host.md#shared-workspace-archives). |
 | derived Codex home and marketplace | `<root>/codex-workspaces/<workspace-hash>/[<account>/]` | `plugins.rs`. The app can make it again. |
 
 When a person installs a project from the catalog, the app uses the board
@@ -124,12 +118,6 @@ observer cover compatibility. The format alone does not repair output that the
 app did not get during an app crash. The ingestion journal below gives the
 recovery path for Cursor. Each different provider must first have its
 source-provenance integration. Then, the app can enable terminal mode for it.
-
-[Remote process adoption](remote-host.md#transcript-mirror) can keep a process
-when its authenticated binding comes before its first transcript file. It keeps
-the journal and the identity. Before it uses the first prompt as new input, it
-must have proof that the app captured no conversation work. It does not make
-the history requirements less strict when the app starts a replacement process.
 
 AppKit writes promised files (for example, the thumbnail of a capture) in a new
 directory for each gesture. It does not replace previous attachments. The
@@ -964,42 +952,14 @@ frontend, and the app does not keep them at any time. Tests: `share_tests` and
 `fixtures/backend-contract.json`. The fixture contains a workspace saved with
 the option off and one from before the option.
 
-## Remote machines
+## Legacy remote-machine entries
 
-`Workspace.host` and `Project.host` name the machine from `machines.json` that
-has the clone and operates the workspace
-([ADR 0101](../decisions/0101-remote-machines.md)). Their paths are paths on
-that machine. Remote project IDs are `remote:<machine>:<path>`. The app writes
-the two fields only when they have a value. Thus, boards without remote entries
-load and save without a change, and a previous version ignores them.
-
-A remote workspace has no reserved `port`. Its tabs always store terminal mode.
-When you remove a machine, the app removes its projects from the board. The app
-refuses the removal while a workspace names the machine.
-
-`Workspace.creator` names the agent that made a workspace, with the label that
-its MCP configuration gives. This label can be empty. The app writes the field
-only when it has a value. When it is missing, the person made the workspace, and
-a previous version ignores it. It records authorship, not location. Thus, it is
-independent of `host`. At this time, only the host of a machine sets it
-([ADR 0103](../decisions/0103-agents-on-remote-machines.md)), but a local
-workspace can also have it.
-
-The interface shows the two items separately. The machine chip keeps its server
-icon and connection state. A separate "Created by agent" chip shows authorship.
-Tests: `src/machines.test.ts`.
-
-`Project.origin` is the `origin` remote of the clone, normalized to
-`host/owner/repo` in lowercase. Thus, all URL spellings of one repository are
-equal. The app sets it for local projects at startup and when a person adds a
-project. For the projects of a machine, it sets the value each time the machine
-attaches. When the origin of a remote project is equal to the origin of a local
-project, the app shows the two as one project. The sidebar lists its workspaces
-under the local project, and the launcher shows only the local project. The app
-writes the field only when it knows the value. Tests:
-`remote_hosts_round_trip_and_local_entries_omit_them` in
-`crates/core/src/board.rs`, `every_spelling_of_one_remote_normalizes_alike` in
-`src-tauri/src/remote/workspace.rs` and `src/machines.test.ts`.
+When Prometeu loads a board from a build that supported remote machines, it
+discards persisted `projects` and `workspaces` that contain a non-empty `host`
+field. Local entries load normally, and the retired `host`, `origin` and
+`creator` fields are not written on save. Test:
+`legacy_remote_projects_and_workspaces_are_discarded_on_load` in
+`crates/core/src/board.rs`.
 
 ## Terminal sessions
 

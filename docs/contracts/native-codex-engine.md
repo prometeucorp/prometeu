@@ -85,21 +85,6 @@ adapter. Plan uses the native collaboration mode and the native plan
 instructions of Codex. There is no synthetic `/plan` prompt from the user and no
 dummy inference turn.
 
-## Remote machines
-
-On a remote machine ([ADR 0105](../decisions/0105-codex-on-remote-machines.md)),
-the plan holds an engine host. It does not start a child process. The host opens
-the engine and a relay as host terminals. The relay does the checks of the
-socket, the alias and the peer on the machine. In this check, the peer can also
-be a descendant of the engine process. The relay sends the same messages as
-JSON lines.
-
-The bootstrap, its time limit and its other limits do not change. The TUI gets
-the `unix://` address of the relay on the machine. If the relay stops, the app
-releases the conversation, but the engine and the TUI on the machine continue to
-operate. The `~/.codex` of the machine applies. The app sends no account, plugin
-or MCP configuration.
-
 ## Lifetime and explicit control
 
 `NativeEngine` keeps one owner for the child process, the socket, the reader and

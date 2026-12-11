@@ -135,8 +135,7 @@ impl TerminalOutput {
     }
 }
 
-/// How long a terminal's trailing output may keep arriving after its process exited. The host
-/// daemon waits as long before announcing a remote exit.
+/// How long a terminal's trailing output may keep arriving after its process exited.
 pub const EXIT_DRAIN: Duration = Duration::from_secs(2);
 
 /// Reaps a terminal's process on its own task, so a reader can end at process exit and not only

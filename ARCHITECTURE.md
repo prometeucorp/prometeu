@@ -60,7 +60,7 @@ write this message to the disk.
 | Cursor adapter | `crates/protocols/src/cursor.rs`, desktop `cursor.rs` composition | change ACP to V1, and keep the identity of the native session | the DOM, the board state or the relay |
 | Relay | Worker + Durable Object | enrollment, the online status of members, the audience, comments and the transmission of messages | agent execution or access to the worktree |
 | Web mock | `src/mock.ts` | answer the same IPC for UI development and for E2E | a replacement for the tests of the Rust backend |
-| Prometeu Cloud (a different project) | Rails 8.1 + SQLite + ERB | the optional account, organizations, invitations, tool catalogs and the delivery of supervision webhooks | agent execution, general files, provider credentials or transcripts |
+| Prometeu Cloud (a different project) | Rails 8.1 + SQLite + ERB | the optional account, organizations, invitations and tool catalogs | agent execution, general files, provider credentials or transcripts |
 
 ## Current primary flow
 
@@ -102,52 +102,6 @@ The canonical protocol is the decision that ADR 0002 accepted. The code also
 contains the typed catalog and the capabilities from ADR 0003.
 
 See [`docs/architecture/conversation-flow.md`](docs/architecture/conversation-flow.md).
-
-## Remote machines
-
-A workspace can operate on a different computer through SSH. `prometeu-host`
-(`src-tauri/crates/host/`) is a static Linux daemon. The desktop installs it.
-The host does these tasks:
-
-- It owns the terminal agents in PTYs.
-- It keeps their hooks for desktops that are not connected.
-- It streams their transcript files.
-- It applies systemd limits to each workspace.
-
-Many computers can stay attached at the same time, with one attachment for each
-device ([ADR 0104](docs/decisions/0104-several-computers-on-one-machine.md)).
-The desktop (`src-tauri/src/remote/`) keeps the board, the conversations, the
-journal and the interface.
-
-The desktop connects to the host through the `ssh` of the system. It connects
-again after sleep or after the computer starts again. Then it attaches again from the last
-output sequence. External clients use the local stdio MCP of the host, which
-authenticates them. The integrator is responsible for the deployment and the
-infrastructure of the client.
-
-The host MCP can start Claude or Codex without a connected desktop. An omitted
-provider selects Claude. The host keeps the native Codex thread identity and
-reads its RPC for state and compact MCP messages. The desktop adopts the same
-thread when it attaches ([ADR 0103](docs/decisions/0103-agents-on-remote-machines.md)).
-
-Claude and Codex run on the remote machine. The engine of a Codex conversation
-also runs on the machine. The desktop reads its RPC through a relay terminal
-([ADR 0105](docs/decisions/0105-codex-on-remote-machines.md)). See
-[ADR 0101](docs/decisions/0101-remote-machines.md) and the
-[remote host protocol](docs/contracts/remote-host.md).
-
-A remote workspace can use an external supervisor if the person selects it. The
-shared core owns the metadata events and the rules that monitor execution. The
-host keeps an outbox and publishes it to the Cloud. The Cloud also sends GitHub
-changes and generic signed webhooks. The supervisor reads data and does
-operations through the current host MCP.
-
-The remote MCP onboarding prepares the host through the current account and SSH
-connection. It also tests the delivery from the host to the receiver. The local
-selection of a supervisor and an MCP transport in the opposite direction are
-for a subsequent change.
-See the [supervision contract](docs/contracts/supervision.md) and
-[ADR 0106](docs/decisions/0106-workspace-supervision.md).
 
 ## Shared interface
 
@@ -193,10 +147,9 @@ The current launcher owns the creation of workspaces. `github.rs` reads the PR
 state of a workspace. See the
 [GitHub issue contract](docs/contracts/github-issues.md).
 
-The third tab of Tasks, To-dos (`src/todos.ts`), shows one standalone to-do
-list. It does not need an account. `prometeu-core::todos` owns the model and the
-store. The list is on this computer or on one remote machine that the person
-selects. The embedded MCP and the host MCP use the same list. See the
+The third tab of Tasks, To-dos (`src/todos.ts`), shows one standalone local
+to-do list. It does not need an account. `prometeu-core::todos` owns the model
+and the store. The embedded MCP uses the same list. See the
 [to-do contract](docs/contracts/todos.md) and
 [ADR 0108](docs/decisions/0108-standalone-todo-list.md).
 
