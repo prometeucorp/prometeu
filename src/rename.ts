@@ -35,6 +35,12 @@ export function start(
     if (e.key === "Enter") end(true);
     if (e.key === "Escape") end(false);
   });
+  // WebKit runs ancestor default handlers even after stopPropagation, so a host <button> would turn
+  // Space keyup into a click that opens the row and blurs the input. The space is already typed by then.
+  input.addEventListener("keyup", (e) => {
+    e.stopPropagation();
+    if (e.key === " ") e.preventDefault();
+  });
   input.addEventListener("blur", () => end(true));
   // Input clicks must not activate the containing card.
   for (const ev of ["mousedown", "click", "dblclick"]) {
