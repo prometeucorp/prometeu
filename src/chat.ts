@@ -821,15 +821,19 @@ export class ChatView {
       },
       feedbackOpen: this.feedback === ask.id,
       feedbackChanged: open => { this.feedback = open ? ask.id : null; },
-      questionDraft: ask.requestKind === "question" && key ? this.questionDraft(key, ask.id) : undefined,
+      questionDraft: key ? this.questionDraft(key, ask) : undefined,
     });
   }
 
-  private questionDraft(key: string, id: string): QuestionDraft {
-    const asks = drafts.answers.get(key) ?? new Map<string, QuestionDraft>();
-    drafts.answers.set(key, asks);
-    const draft = asks.get(id) ?? questionDraft();
-    asks.set(id, draft);
+  /// Only an open question that this viewer can answer keeps a draft; a finished one drops it.
+  private questionDraft(key: string, ask: Ask): QuestionDraft | undefined {
+    const asks = drafts.answers.get(key);
+    if (ask.requestKind !== "question" || ask.answered || ask.closed || this.observing) {
+      if (ask.answered || ask.closed) asks?.delete(ask.id);
+      return undefined;
+    }
+    const draft = asks?.get(ask.id) ?? questionDraft();
+    drafts.answers.set(key, (asks ?? new Map()).set(ask.id, draft));
     return draft;
   }
 

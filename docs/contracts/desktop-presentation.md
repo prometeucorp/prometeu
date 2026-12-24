@@ -112,8 +112,10 @@ focus stays in the card. The host keeps the identity of an open feedback
 request. The host also keeps a `QuestionDraft` for each open question by
 conversation and request. The card writes the selections, the free text and the
 active question into it. Thus a redraw or a switch to a different conversation
-does not erase answers that the person did not send. ChatView removes the draft
-when the answer is sent or when the conversation closes.
+does not erase answers that the person did not send. Only an open question that
+the viewer can answer has a draft. ChatView removes the draft when the answer is
+sent, when the request is answered or closed in a different place, or when the
+conversation closes.
 
 `pendingCard` shows the held message of a teammate as a card that shows that the
 person must do an action. It reports Send, Edit and Discard through callbacks. The text renders
