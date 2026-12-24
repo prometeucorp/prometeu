@@ -105,7 +105,21 @@ export function requestCard(ask: Ask, options: RequestActions): HTMLElement {
     });
     row.append(h("span", "spacer"), go);
 
+    // WebKit can lay out the emptied card during a repaint and clamp the feed scroll,
+    // so keep the card at the same place on the screen when its question changes.
     const paint = () => {
+      const top = el.getBoundingClientRect().top;
+      draw();
+      const moved = el.getBoundingClientRect().top - top;
+      if (!moved) return;
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        if (p.scrollHeight > p.clientHeight && /auto|scroll/.test(getComputedStyle(p).overflowY)) {
+          p.scrollTop += moved;
+          return;
+        }
+      }
+    };
+    const draw = () => {
       tabs.replaceChildren(
         ...questions.map((q, i) => {
           const b = template("button", "qtab" + (i === active ? " on" : "") + (has(q) ? " done" : ""), `<span></span>${icon("check", 11)}`);
