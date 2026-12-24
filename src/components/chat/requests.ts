@@ -13,7 +13,13 @@ export type RequestActions = {
   feedbackChanged: (open: boolean) => void;
   /// The viewer cannot answer, so the request shows as waiting, without actions.
   observer?: boolean;
+  /// Partial answers that the caller keeps, so they survive a redraw or a conversation switch.
+  questionDraft?: QuestionDraft;
 };
+
+export type QuestionDraft = { answers: Record<string, string[]>; other: Record<string, string>; active: number };
+
+export const questionDraft = (): QuestionDraft => ({ answers: {}, other: {}, active: 0 });
 
 export function requestCard(ask: Ask, options: RequestActions): HTMLElement {
   if (ask.closed) {
@@ -80,15 +86,16 @@ export function requestCard(ask: Ask, options: RequestActions): HTMLElement {
     el.classList.add("question");
     type Q = { question: string; header?: string; multiSelect?: boolean; options: { label: string; description?: string }[] };
     const questions = (ask.input.questions as Q[]) ?? [];
-    const answers: Record<string, string[]> = {};
-    const other: Record<string, string> = {};
-    let active = 0;
+    const draft = options.questionDraft ?? questionDraft();
+    const { answers, other } = draft;
+    let active = Math.min(draft.active, Math.max(questions.length - 1, 0));
     const has = (q: Q) => (answers[q.question]?.length ?? 0) > 0 || !!other[q.question]?.trim();
     // Advance to the next unanswered question, wrap if needed, or remain when all are answered.
     const next = () => {
       const after = questions.findIndex((q, i) => i > active && !has(q));
       const any = questions.findIndex((q) => !has(q));
       active = after !== -1 ? after : any !== -1 ? any : active;
+      draft.active = active;
     };
     const tabs = h("div", "qtabs");
     const body = h("div", "qbody");
@@ -126,7 +133,7 @@ export function requestCard(ask: Ask, options: RequestActions): HTMLElement {
           b.dataset.track = "chat.question.select";
           b.querySelector("span")!.textContent = q.header || t("chat.ask.n", { n: i + 1 });
           b.addEventListener("click", () => {
-            active = i;
+            active = draft.active = i;
             paint();
           });
           return b;
