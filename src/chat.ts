@@ -4,7 +4,7 @@ import { contextGauge } from "./components/chat/usage";
 import { contextBand, contextForGauge, replayIsCurrent, turnUsageText } from "./usage-presentation";
 import { onTelemetryCleared } from "./telemetry";
 import { conversationBlock, errorCard, noticeCard, workCard, paintWorkHead } from "./components/chat/blocks";
-import { requestCard } from "./components/chat/requests";
+import { questionDraft, requestCard, type QuestionDraft } from "./components/chat/requests";
 import { pendingCard } from "./components/chat/pending";
 import * as background from "./background";
 import { invoke } from "./ipc";
@@ -104,6 +104,8 @@ const drafts = {
   files: new Map<string, string[]>(),
   contexts: new Map<string, BrowserContext[]>(),
   pending: new Map<string, number>(),
+  /// Unsent answers to open questions, by conversation and then by request.
+  answers: new Map<string, Map<string, QuestionDraft>>(),
 };
 const draftListeners = new Set<(key: string) => void>();
 const draftChanged = (key: string) => draftListeners.forEach(listener => listener(key));
@@ -297,6 +299,7 @@ export class ChatView {
       drafts.says.delete(key);
       drafts.files.delete(key);
       drafts.contexts.delete(key);
+      drafts.answers.delete(key);
     }
     this.disposed = true;
     for (const stop of this.cleanup.splice(0)) stop();
@@ -818,7 +821,20 @@ export class ChatView {
       },
       feedbackOpen: this.feedback === ask.id,
       feedbackChanged: open => { this.feedback = open ? ask.id : null; },
+      questionDraft: key ? this.questionDraft(key, ask) : undefined,
     });
+  }
+
+  /// Only an open question that this viewer can answer keeps a draft; a finished one drops it.
+  private questionDraft(key: string, ask: Ask): QuestionDraft | undefined {
+    const asks = drafts.answers.get(key);
+    if (ask.requestKind !== "question" || ask.answered || ask.closed || this.observing) {
+      if (ask.answered || ask.closed) asks?.delete(ask.id);
+      return undefined;
+    }
+    const draft = asks?.get(ask.id) ?? questionDraft();
+    drafts.answers.set(key, (asks ?? new Map()).set(ask.id, draft));
+    return draft;
   }
 
   private respond(ask: Ask, response: RequestResponse) {
@@ -826,6 +842,7 @@ export class ChatView {
     void this.control({ v: 1, type: "request.respond", requestId: ask.id, response }).then(sent => {
       if (!sent) return;
       trackRequestResponse(response.outcome);
+      if (key) drafts.answers.get(key)?.delete(ask.id);
       if (this.key !== key || this.attachVersion !== version) return;
       this.sync(new Set(this.tl.answer(ask.id)));
       this.paintComposer();
@@ -1010,6 +1027,7 @@ export class ChatView {
     for (const key of drafts.says.keys()) if (!alive.has(key)) drafts.says.delete(key);
     for (const key of drafts.files.keys()) if (!alive.has(key)) drafts.files.delete(key);
     for (const key of drafts.contexts.keys()) if (!alive.has(key)) drafts.contexts.delete(key);
+    for (const key of drafts.answers.keys()) if (!alive.has(key)) drafts.answers.delete(key);
   }
 
   private grow() {
