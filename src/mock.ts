@@ -739,6 +739,8 @@ const scrolls = new Map<string, { text: string; seq: number }>();
 const agentTerminals = new Map<string, { data: number[]; seq: number; generation: string }>();
 const conversationAdapters = new Map<string, LegacyConversationAdapter>();
 const lastMockReply = new Map<string, string>();
+/// Tabs with a turn in progress. Like the backend, their snapshot reports busy, so an open request stays open.
+const mockTurns = new Set<string>();
 const scrollOf = (tab: string) => {
   let s = scrolls.get(tab);
   if (!s) {
@@ -773,6 +775,11 @@ function pushLine(tab: string, o: unknown, keep = true) {
   const canonical = parseConversationEvent(o);
   for (const event of canonical ? [canonical] : adapter.translate(o)) {
     if (event.type === "user.message") lastMockReply.delete(tab);
+    if (event.type === "session.state") {
+      if (event.state === "busy") mockTurns.add(tab);
+      else if (event.state === "stopped") mockTurns.delete(tab);
+    }
+    if (event.type === "turn.completed") mockTurns.delete(tab);
     if (event.type === "assistant.block" && event.block.kind === "text") lastMockReply.set(tab, event.messageId);
     if (event.type === "turn.completed") {
       const workspace = board.workspaces.find(workspace => workspace.tabs.some(candidate => candidate.id === tab));
@@ -1530,7 +1537,7 @@ const mockCommands: IpcHandlers = {
   chat_snapshot(args) {
     const s = scrollOf(String(args.session));
     // As after a restart, an interrupted conversation has no process behind it.
-    const state = mockTab(String(args.session))?.interrupted ? "stopped" : "ready";
+    const state = mockTab(String(args.session))?.interrupted ? "stopped" : mockTurns.has(String(args.session)) ? "busy" : "ready";
     return { text: s.text + line({ v: 1, type: "session.state", at: Date.now(), state }) + "\n", seq: s.seq };
   },
   agent_terminal_snapshot({ session }) {

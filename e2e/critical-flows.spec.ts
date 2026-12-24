@@ -677,7 +677,15 @@ test("sending a question and answering its card returns control to the chat", { 
   await expect(card.locator(".qbody")).toContainText("Where should completed items be stored?");
   await card.locator(".qbody .opt").first().click();
   await expect(card.locator(".qbody")).toContainText("Run the migration now?");
-  await card.locator(".qbody .opt").first().click();
+  await card.locator(".qbody input.field").fill("After the review");
+
+  // Unsent answers and the active question survive a switch to another conversation.
+  await openWorkspace(page, "Polish the chat screen");
+  await openWorkspace(page, "Hello");
+  await expect(card.locator(".qtab.on")).toContainText("Migration");
+  await expect(card.locator(".qbody input.field")).toHaveValue("After the review");
+  await card.locator(".qtab", { hasText: "History" }).click();
+  await expect(card.locator(".qbody .opt.on")).toContainText("Column");
 
   const answer = card.locator("button.pri");
   await expect(answer).toBeEnabled();
